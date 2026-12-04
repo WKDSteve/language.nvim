@@ -1,11 +1,9 @@
 # Workflow — getting real use out of language.nvim day to day
 
 Every feature here is documented on its own elsewhere (`docs/FEATURES/`,
-`docs/configuration.md`, `docs/BINDINGS.md`). This is the different
-question: once spell-checking, translation, and the thesaurus all exist in
-one plugin, how do they actually combine into a habit worth keeping,
-rather than three commands you only remember when something's already
-wrong.
+`docs/configuration.md`, `docs/BINDINGS.md`). This page shows how
+spell-checking, translation and the thesaurus are used together while
+writing.
 
 ## Start a spell session before you start typing, not after
 
