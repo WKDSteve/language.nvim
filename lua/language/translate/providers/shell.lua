@@ -38,7 +38,7 @@ end
 
 ---@internal
 ---The longest a `trans` process may run, however many requests it has: the budget of one request times their number
----is only the honest limit for a block of a few lines, and a block of thousands of short ones would otherwise wait for
+---is only the limit for a block of a few lines, and a block of thousands of short ones would otherwise wait for
 ---hours on a process that has hung. A single request keeps its own budget even above this.
 M.MAX_PROCESS_MS = 10 * 60 * 1000
 

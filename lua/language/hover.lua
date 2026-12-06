@@ -213,7 +213,7 @@ end
 --- For `:checkhealth language`, and for the one question anyone asks after
 --- wiring a contribution up: did mine arrive. Read back out of hover.nvim's
 --- own registry rather than from a flag this module sets, so a hover.nvim that
---- dropped the registration reports honestly.
+--- dropped the registration reports.
 ---@return boolean
 function M.registered()
   local ok, registry = pcall(require, "hover.registry")

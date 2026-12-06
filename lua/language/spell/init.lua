@@ -412,7 +412,7 @@ end
 ---Trouble window, so "toggle the session off" pressed from there used to
 ---resolve to that window's buffer, find no session, and leave the real one
 ---running with its keymaps still attached. With several sessions open there
----is no such single answer, and the current buffer stays the honest one.
+---is no such single answer, and the current buffer stays the correct one.
 ---@return integer
 local function resolve_session_buf()
   local cur = api.nvim_get_current_buf()
