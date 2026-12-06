@@ -422,7 +422,7 @@ translate = {
   20 000 random documents (four seeds of 5 000), and none in the real files of the repos. The wide set found five
   more kinds of case (container widths are relative to the container around them, a footnote ends at a line of one to
   three spaces, a header with another cell count than its delimiter row stays literal, a destination line is no
-  list item, definitions below definitions at any indent), all fixed. With the honest `<pre>` check (2026-10-30) one
+  list item, definitions below definitions at any indent), all fixed. With the corrected `<pre>` check (2026-10-30) one
   more: a raw HTML block (`<script>`, `<pre>`, `<style>`, `<textarea>`) ends at any of the four end tags, not only
   at its own; the destination line of a bare `[label]:` in a quote is read without its quote markers (also a lazy
   one), and `-->` is a destination, no bullet. In the real files: a pipe right behind a backslash is no cell border,
@@ -603,8 +603,8 @@ for a **single** run — the force is consumed by the next `choose_target`, so
 it never leaks into the following unforced one.
 
 A count could not carry the language: on an operator the count belongs to the
-motion (`3{lhs}w` is three words), which is the whole point of having an
-operator. Hence a key per language, which is what the audit suggested as well.
+motion (`3{lhs}w` is three words), which is what an operator is
+for. Hence a key per language, which is what the audit suggested as well.
 Unset by default.
 
 - **Module:** `translate/motion.lua` (`force_target`, `choose_target`)

@@ -41,8 +41,8 @@ DE = "<leader>tD" }` — forcing that target for a single run in both normal
 run, so it never leaks into the following unforced one.
 
 A count could not carry the language here. On an operator the count belongs
-to the motion (`3{lhs}w` is three words), which is the whole point of having
-an operator — so it is a key per language, which is what the audit suggested
+to the motion (`3{lhs}w` is three words), which is what an operator is
+for — so it is a key per language, which is what the audit suggested
 too. Unset by default.
 
 ### Taking the Nth synonym (2026-08-24)
