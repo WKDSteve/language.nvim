@@ -27,7 +27,7 @@ local M = {}
 --- `t` without `names`.
 ---
 --- Subtractive rather than additive on purpose. The registry reports the keys
---- it does not recognize, which is the whole point of handing it the user's
+--- it does not recognize, which is the point of handing it the user's
 --- table -- so picking out the names this surface knows would throw away
 --- exactly the typos worth reporting. What has to go is only what another
 --- surface owns: `spell.keymaps` also holds the session keys, which the spell
