@@ -49,7 +49,21 @@ end
 ---@param cfg LanguageTranslateCfg
 ---@return boolean
 function M.available(cfg)
-  return vim.fn.executable("curl") == 1 and api_key(cfg) ~= nil
+  return M.unavailable(cfg) == nil
+end
+
+---Why the engine is not available, or nil when it is.
+---@see LanguageTranslateProvider
+---@param cfg LanguageTranslateCfg
+---@return string|nil
+function M.unavailable(cfg)
+  if vim.fn.executable("curl") ~= 1 then
+    return "curl not found"
+  end
+  if api_key(cfg) == nil then
+    return "no DeepL API key (set translate.deepl.api_key or $DEEPL_API_KEY)"
+  end
+  return nil
 end
 
 ---@internal

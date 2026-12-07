@@ -466,6 +466,23 @@ return function(H)
   H.contains(rerr3, "nonexistent-engine", "the error names what was tried")
   H.contains(rerr3, "no available translate engine", "and why")
 
+  -- DeepL configured without a key: the error says that the key is missing, not only that nothing was available.
+  local saved_key = vim.env.DEEPL_API_KEY
+  vim.env.DEEPL_API_KEY = nil
+  local resolved4, rerr4 = registry.resolve({ engine = "deepl", fallback = {}, deepl = {} })
+  vim.env.DEEPL_API_KEY = saved_key
+  H.eq(resolved4, nil, "DeepL without a key is not available")
+  H.contains(
+    rerr4,
+    "no available translate engine (tried: deepl)",
+    "the error names what was tried"
+  )
+  H.contains(
+    rerr4,
+    vim.fn.executable("curl") == 1 and "deepl: no DeepL API key" or "deepl: curl not found",
+    "and why DeepL was left out"
+  )
+
   package.loaded["language.util.job"] = nil
   package.loaded["language.translate.providers.google"] = nil
   package.loaded["language.translate.providers.deepl"] = nil

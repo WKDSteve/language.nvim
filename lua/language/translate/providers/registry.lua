@@ -161,7 +161,22 @@ function M.resolve(cfg, opts)
     end
   end
   if #chain == 0 then
-    return nil, ("no available translate engine (tried: %s)"):format(table.concat(order, ", "))
+    -- Name why each engine that knows it was left out (a missing key reads as a missing key, not as nothing).
+    local why = {}
+    for _, name in ipairs(order) do
+      local p = PROVIDERS[name]
+      if p and type(p.unavailable) == "function" then
+        local ok, reason = pcall(p.unavailable, cfg)
+        if ok and type(reason) == "string" and reason ~= "" then
+          why[#why + 1] = name .. ": " .. reason
+        end
+      end
+    end
+    local msg = ("no available translate engine (tried: %s)"):format(table.concat(order, ", "))
+    if #why > 0 then
+      msg = msg .. "; " .. table.concat(why, "; ")
+    end
+    return nil, msg
   end
   if #chain == 1 then
     return chain[1], nil
