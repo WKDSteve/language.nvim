@@ -483,6 +483,13 @@ return function(H)
     "and why DeepL was left out"
   )
 
+  -- DeepL as the engine and again in the fallback chain: the reason is named once.
+  vim.env.DEEPL_API_KEY = nil
+  local _, rerr5 = registry.resolve({ engine = "deepl", fallback = { "deepl" }, deepl = {} })
+  vim.env.DEEPL_API_KEY = saved_key
+  local _, times = tostring(rerr5):gsub("deepl: ", "")
+  H.eq(times, 1, "a reason is named once, also for an engine listed twice: " .. tostring(rerr5))
+
   package.loaded["language.util.job"] = nil
   package.loaded["language.translate.providers.google"] = nil
   package.loaded["language.translate.providers.deepl"] = nil

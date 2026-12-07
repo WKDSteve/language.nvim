@@ -162,10 +162,12 @@ function M.resolve(cfg, opts)
   end
   if #chain == 0 then
     -- Name why each engine that knows it was left out (a missing key reads as a missing key, not as nothing).
-    local why = {}
+    local why, named = {}, {}
     for _, name in ipairs(order) do
       local p = PROVIDERS[name]
-      if p and type(p.unavailable) == "function" then
+      -- An engine that is also in the fallback chain is named once.
+      if p and not named[name] and type(p.unavailable) == "function" then
+        named[name] = true
         local ok, reason = pcall(p.unavailable, cfg)
         if ok and type(reason) == "string" and reason ~= "" then
           why[#why + 1] = name .. ": " .. reason
