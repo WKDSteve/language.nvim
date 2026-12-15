@@ -22,10 +22,32 @@ for key in pairs(defaults) do
   SCHEMA[key] = ANY
 end
 
+--- The values of `spell.default_scope` (LanguageSpellScopeKind) and `spell.live_scope` (LanguageLiveScopeKind).
+local SPELL_SCOPES = { "buffer", "visible", "cwd", "path" }
+local LIVE_SCOPES = { "visible", "buffer" }
+
 local cfg = require("lib.lua.config").new(defaults, {
   name = "language",
   schema = SCHEMA,
   normalize = function(opts)
+    -- The spell scopes: `selection`/`cword` exist for :Translate only, and the live scan knows the
+    -- visible range or the whole buffer. A value outside these would be taken without a word.
+    if type(opts.spell) == "table" then
+      for _, field in ipairs({ { "default_scope", SPELL_SCOPES }, { "live_scope", LIVE_SCOPES } }) do
+        local name, allowed = field[1], field[2]
+        local value = opts.spell[name]
+        if value ~= nil and not vim.list_contains(allowed, value) then
+          error(
+            ("opts.spell.%s: %s is not a spell scope (%s)"):format(
+              name,
+              vim.inspect(value),
+              table.concat(allowed, ", ")
+            ),
+            0
+          )
+        end
+      end
+    end
     -- `keymaps = false` / `true` is the agreed boolean spelling of the switch
     -- group (`{ enable = false }`); anything else keeps the default.
     if opts.keymaps ~= nil then

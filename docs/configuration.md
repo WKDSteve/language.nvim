@@ -11,7 +11,7 @@ require("language").setup({
   -- without hover.nvim installed. See docs/FEATURES/HOVER.md.
   hover = true,
   spell = {
-    default_scope = "buffer",
+    default_scope = "buffer",    -- "buffer" | "visible" | "cwd" | "path" (setup() refuses anything else)
     live = false,                -- true = continuous inline diagnostics while typing
     live_scope = "visible",      -- "visible" (visible range only) | "buffer"
     scan_debounce_ms = 400,

@@ -50,9 +50,9 @@
 ---@class LanguageSpellCfg : LanguageSpellOpts
 ---@field providers        LanguageSpellProvidersCfg
 ---@field filetypes        string[]
----@field default_scope    LanguageScopeKind
+---@field default_scope    LanguageSpellScopeKind
 ---@field live             boolean
----@field live_scope       LanguageScopeKind
+---@field live_scope       LanguageLiveScopeKind
 ---@field scan_debounce_ms integer
 ---@field word_split       LanguageSpellWordSplitCfg
 ---@field max_highlights   integer
@@ -146,9 +146,9 @@
 ---@class LanguageSpellOpts
 ---@field providers?        LanguageSpellProvidersOpts
 ---@field filetypes?        string[]
----@field default_scope?    LanguageScopeKind
+---@field default_scope?    LanguageSpellScopeKind
 ---@field live?             boolean
----@field live_scope?       LanguageScopeKind
+---@field live_scope?       LanguageLiveScopeKind
 ---@field scan_debounce_ms? integer
 ---@field word_split?       LanguageSpellWordSplitOpts
 ---@field max_highlights?   integer

@@ -42,4 +42,26 @@ return function(H)
 
   config.setup({})
   H.eq(config.get()[key], original, "setup({}) restores the defaults")
+
+  -- The spell scopes: only the values the spell check reads; :Translate's `selection`/`cword` are refused.
+  for _, scope in ipairs({ "buffer", "visible", "cwd", "path" }) do
+    config.setup({ spell = { default_scope = scope } })
+    H.eq(config.get().spell.default_scope, scope, "spell.default_scope = " .. scope .. " is taken")
+  end
+  for _, scope in ipairs({ "visible", "buffer" }) do
+    config.setup({ spell = { live_scope = scope } })
+    H.eq(config.get().spell.live_scope, scope, "spell.live_scope = " .. scope .. " is taken")
+  end
+  for _, case in ipairs({
+    { "default_scope", "selection" },
+    { "default_scope", "cword" },
+    { "live_scope", "cwd" },
+    { "live_scope", "selection" },
+  }) do
+    ---@diagnostic disable-next-line: assign-type-mismatch
+    local ok, err = pcall(config.setup, { spell = { [case[1]] = case[2] } })
+    H.falsy(ok, ("spell.%s = %s is refused"):format(case[1], case[2]))
+    H.contains(tostring(err), "opts.spell." .. case[1], "the error names the option")
+  end
+  config.setup({})
 end

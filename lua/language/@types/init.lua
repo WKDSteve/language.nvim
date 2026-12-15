@@ -18,6 +18,16 @@
 ---| "selection" # A visual/line range (mainly :Translate)
 ---| "cword"     # The single word under the cursor (:Translate only)
 
+---@alias LanguageSpellScopeKind
+---| "buffer"    # Whole current buffer (the default)
+---| "visible"   # Only the visible window range
+---| "cwd"       # Recursively across the project working directory (always async)
+---| "path"      # A given file OR directory (recursive)
+
+---@alias LanguageLiveScopeKind
+---| "visible"   # Rescan only the visible range, following the viewport (the default)
+---| "buffer"    # Rescan the whole buffer
+
 ---@class LanguageScope
 --- A single, explicit description of *where* an action operates. Parsed once
 --- from the command arguments and threaded through scan/translate so no module

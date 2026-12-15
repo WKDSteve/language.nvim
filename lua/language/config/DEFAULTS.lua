@@ -26,7 +26,7 @@ local defaults = {
     filetypes = { "markdown", "text", "gitcommit", "tex", "rst", "asciidoc", "help" },
     default_scope = "buffer", -- buffer|visible|cwd|path
     live = false, -- opt-in live scan
-    live_scope = "visible", -- perf: live only within the visible range
+    live_scope = "visible", -- visible|buffer; perf: live only within the visible range
     scan_debounce_ms = 400,
     -- Code-identifier splitting: break CamelCase & snake_case into subwords
     -- before checking against the dictionary.
