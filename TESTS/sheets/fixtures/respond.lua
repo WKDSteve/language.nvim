@@ -45,6 +45,10 @@ if program == "curl" then
   if url:find("translate.googleapis.com", 1, true) then
     io.write(vim.json.encode({ { { to_german(stdin), stdin } } }) .. "\n200")
   elseif url:find("api.datamuse.com", 1, true) then
+    -- lib.nvim.net.curl.fetch_raw asks for the headers (`-i`) and reads the status from them.
+    if vim.tbl_contains(args, "-i") then
+      io.write("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\r\n")
+    end
     io.write(vim.json.encode({
       { word = "speedy", score = 900 },
       { word = "rapid", score = 800 },

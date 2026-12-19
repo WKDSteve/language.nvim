@@ -1,5 +1,5 @@
 -- TESTS/thesaurus_spec.lua — language.thesaurus: synonym lookup + replace the
--- word under the cursor. `language.util.job` is stubbed for the network call
+-- word under the cursor. `lib.nvim.net.curl` is stubbed for the network call
 -- (Datamuse); `replace_under_cursor` is only exercised with an explicit `nth`
 -- (or a case with no synonyms/no word), which is exactly what keeps it off
 -- the `ui.kit` picker branch — see TESTS/README.md.
@@ -54,11 +54,15 @@ return function(H)
 
   -- synonyms(): stubbed job, no real network -----------------------------------
   local calls = {}
-  package.loaded["language.util.job"] = {
-    run = function(argv, opts)
-      calls[#calls + 1] = argv
-      opts.on_done(true, '[{"word":"speedy"},{"word":"fast"}]', "")
-      return { cancel = function() end }
+  package.loaded["lib.nvim.net.curl"] = {
+    fetch_raw = function(url, opts, cb)
+      calls[#calls + 1] = { url = url, opts = opts }
+      cb(true, {
+        status = 200,
+        status_text = "OK",
+        headers = {},
+        body = '[{"word":"speedy"},{"word":"fast"}]',
+      })
     end,
   }
   package.loaded["language.thesaurus"] = nil
@@ -71,7 +75,9 @@ return function(H)
   end)
   H.ok(done, "synonyms() resolves via the stubbed job")
   H.eq(table.concat(result, ","), "speedy,fast", "with the parsed Datamuse response")
-  H.contains(table.concat(calls[1], " "), "rel_syn=quick", "the word is sent as the rel_syn param")
+  H.eq(calls[1].opts.query.rel_syn, "quick", "the word is sent as the rel_syn query param")
+  H.eq(calls[1].opts.query.max, "20", "the limit is sent as the max query param")
+  H.eq(calls[1].url, "https://api.datamuse.com/words", "the base URL carries no query of its own")
 
   -- synonyms(): a job failure (network down, curl not found at runtime, a
   -- timeout, …) must not read as "no synonyms for this word" -- that is the
@@ -80,10 +86,9 @@ return function(H)
   -- suite has no notify stub, same note native_spec.lua gives for its own
   -- sibling case); what's verified is that the callback still resolves,
   -- with an empty list, not a crash.
-  package.loaded["language.util.job"] = {
-    run = function(_argv, opts)
-      opts.on_done(false, "", "timeout")
-      return { cancel = function() end }
+  package.loaded["lib.nvim.net.curl"] = {
+    fetch_raw = function(_url, _opts, cb)
+      cb(false, "timeout", {})
     end,
   }
   package.loaded["language.thesaurus"] = nil
@@ -96,11 +101,15 @@ return function(H)
   H.ok(jobfail_done, "a failed lookup still resolves")
   H.eq(#jobfail_result, 0, "with an empty list, not a crash")
 
-  package.loaded["language.util.job"] = {
-    run = function(argv, opts)
-      calls[#calls + 1] = argv
-      opts.on_done(true, '[{"word":"speedy"},{"word":"fast"}]', "")
-      return { cancel = function() end }
+  package.loaded["lib.nvim.net.curl"] = {
+    fetch_raw = function(url, opts, cb)
+      calls[#calls + 1] = { url = url, opts = opts }
+      cb(true, {
+        status = 200,
+        status_text = "OK",
+        headers = {},
+        body = '[{"word":"speedy"},{"word":"fast"}]',
+      })
     end,
   }
   package.loaded["language.thesaurus"] = nil
@@ -113,7 +122,7 @@ return function(H)
   end)
   H.ok(empty_done, "an empty word still resolves")
   H.eq(#empty_result, 0, "to an empty list")
-  H.eq(#calls, 0, "without ever calling job.run")
+  H.eq(#calls, 0, "without ever calling fetch_raw")
 
   -- synonyms(): a custom source bypasses curl/Datamuse entirely --------------
   config.setup({
@@ -227,7 +236,7 @@ return function(H)
   )
 
   vim.api.nvim_buf_delete(buf, { force = true })
-  package.loaded["language.util.job"] = nil
+  package.loaded["lib.nvim.net.curl"] = nil
   package.loaded["language.thesaurus"] = nil
   config.setup({})
 end

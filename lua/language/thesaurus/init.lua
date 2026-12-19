@@ -3,7 +3,7 @@
 ---@description
 --- Looks up synonyms for a word and lets you replace the word under the cursor
 --- with a chosen one. Default source is the free, keyless Datamuse API
---- (`rel_syn`), queried async via the argv job runner; set `thesaurus.custom`
+--- (`rel_syn`), queried async via lib.nvim.net.curl; set `thesaurus.custom`
 --- for a different source/language. Idea from vim-lexical.
 
 local api = vim.api
@@ -84,29 +84,27 @@ function M.synonyms(word, cb)
     return
   end
 
-  -- `-G` appends the url-encoded rel_syn as a query param; the base URL must not
-  -- already contain rel_syn or Datamuse sees a duplicate (empty) one first.
-  local url = ("https://api.datamuse.com/words?max=%d"):format(c.max or 20)
-  local argv = { "curl", "-s", "-G", "--data-urlencode", "rel_syn=" .. word, url }
-  require("language.util.job").run(argv, {
+  -- Word and limit travel as url-encoded query params (`query`, which adds the
+  -- `?` itself, so the base URL carries none).
+  require("lib.nvim.net.curl").fetch_raw("https://api.datamuse.com/words", {
+    query = { rel_syn = word, max = tostring(c.max or 20) },
     timeout_ms = c.timeout_ms or 6000,
-    on_done = function(ok, out, err)
-      local tnotify = require("lib.nvim.notify").create("[language.thesaurus]")
-      if not ok then
-        -- A curl failure (network down, DNS, timeout, …) must not read as
-        -- "no synonyms for this word" -- that is the one outcome
-        -- indistinguishable from a genuinely empty Datamuse result (ERR-11).
-        tnotify.warn(("thesaurus lookup failed: %s"):format(err ~= "" and err or "request failed"))
-        cb({})
-        return
-      end
-      local syns, perr = M.parse_datamuse(out or "", c.max or 20)
-      if perr then
-        tnotify.warn(("thesaurus lookup: %s"):format(perr))
-      end
-      cb(syns)
-    end,
-  })
+  }, function(ok, resp)
+    local tnotify = require("lib.nvim.notify").create("[language.thesaurus]")
+    if not ok then
+      -- A curl failure (network down, DNS, timeout, ...) must not read as
+      -- "no synonyms for this word" -- that is the one outcome
+      -- indistinguishable from a genuinely empty Datamuse result (ERR-11).
+      tnotify.warn(("thesaurus lookup failed: %s"):format(resp ~= "" and resp or "request failed"))
+      cb({})
+      return
+    end
+    local syns, perr = M.parse_datamuse(resp.body or "", c.max or 20)
+    if perr then
+      tnotify.warn(("thesaurus lookup: %s"):format(perr))
+    end
+    cb(syns)
+  end)
 end
 
 ---Find the word under the cursor and its byte span on the current line.
