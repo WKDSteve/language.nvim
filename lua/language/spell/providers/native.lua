@@ -324,7 +324,7 @@ end
 ---@internal
 ---Iterate loaded, listed buffers whose path is under `prefix`. Cheap, but only
 ---sees buffers already open in this session.
----@see scan_tree
+---@see M.scan_tree
 ---@param prefix string
 ---@param out LanguageSpellIssue[]
 ---@param cfg LanguageSpellCfg
