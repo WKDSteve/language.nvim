@@ -205,32 +205,20 @@ return function(H)
 
   -- Linear time, measured against the machine ------------------------------------------------
   -- A fixed wall-clock budget turns red on a slow or busy CI runner (macOS took 2.4 s for a case
-  -- that needs 0.2 s here). So the budget is relative: a plain Lua pass over a text of the same
-  -- length (one callback per word, no code of the plugin) is timed right before, and the case
-  -- may take CALIB_FACTOR times as long (never less than 2 s). The calibration must not call
-  -- mask/unmask: a regression that is quadratic in the number of placeholders would slow such a
-  -- reference by the same factor and widen the budget with it. One measurement can be hit by a
-  -- load spike: the best of three counts. Figures here: the calibration takes 3 ms for 180 kB,
-  -- masking an ordinary text of that length 20 ms, the bounded unclosed brackets 0.2 s; without
-  -- the scan budget they take 84 s.
-  local CALIB_FACTOR = 400
-  local ORDINARY = "Ein [Link](a.md) und `Code` im Text, siehe https://x.y/z. "
-
-  ---Seconds the machine needs right now for a plain Lua pass over `n` bytes of ordinary text.
-  ---@param n integer
-  ---@return number seconds
-  local function calibration(n)
-    local text = ORDINARY:rep(math.ceil(n / #ORDINARY))
-    local t0 = vim.uv.hrtime()
-    local words = 0
-    local out = text:gsub("%S+", function(w)
-      words = words + 1
-      return w
-    end)
-    local t = (vim.uv.hrtime() - t0) / 1e9
-    H.ok(#out == #text and words > 0)
-    return t
-  end
+  -- that needs 0.2 s here). So the budget is relative, and its reference is the same case at an
+  -- eighth of its length: it goes through the same code, so whatever slows the masking slows it,
+  -- too. (A `gsub` pass as the reference missed exactly that: it is C code, takes 3 ms with or
+  -- without the JIT compiler, while the unclosed brackets take 0.05 s with it and 0.25 s without.)
+  -- Linear work takes 8 times as long as the reference, quadratic work 64 times; a case may take
+  -- LINEAR_SLACK * 8 times as long (never less than 2 s). One measurement can be hit by a load
+  -- spike: the best of three counts. Without the scan budget the unclosed brackets take 5 s in a
+  -- plain editor and 40 s under the test runner.
+  local SHRINK = 8
+  local LINEAR_SLACK = 3
+  local MIN_BUDGET = 2
+  -- No further run after this many seconds: a spec file is stopped after 60 s, and then does not
+  -- name the case.
+  local RETRY_SECONDS = 15
 
   ---Seconds to mask and unmask `text`.
   ---@param text string
@@ -244,36 +232,76 @@ return function(H)
     return t, masked, mk
   end
 
-  ---Assert that `text` is masked in linear time; returns the best time, the masked text, the mask.
-  ---@param label string
-  ---@param text string
-  ---@return number seconds, string masked, table mk
-  local function linear(label, text)
-    local best, budget, masked, mk = math.huge, 2, nil, nil
+  ---Whether the time `measure` reports grows linearly from `n / SHRINK` to `n`.
+  ---@param measure fun(n: integer): number  seconds for a case of size `n`
+  ---@param n integer
+  ---@return boolean ok, number best, number budget
+  local function grows_linearly(measure, n)
+    local best, budget, spent = math.huge, MIN_BUDGET, 0
     for _ = 1, 3 do
-      budget = math.max(2, CALIB_FACTOR * calibration(#text))
-      local t
-      t, masked, mk = elapsed(text)
+      local reference = measure(math.floor(n / SHRINK))
+      budget = math.max(MIN_BUDGET, LINEAR_SLACK * SHRINK * reference)
+      local t = measure(n)
       best = math.min(best, t)
-      -- in budget, or so far above it that no load spike explains it: no further run
-      if best < budget or best > 10 * budget then
+      spent = spent + reference + t
+      -- in budget, or no time left for another run
+      if best < budget or spent > RETRY_SECONDS then
         break
       end
     end
-    local in_budget = best < budget
-    H.ok(in_budget, ("%s (%.2f s, budget %.2f s)"):format(label, best, budget))
-    if not in_budget then
+    return best < budget, best, budget
+  end
+
+  ---Assert that the case is masked in linear time; returns the masked text and the mask of `n`.
+  ---@param label string
+  ---@param n integer
+  ---@param build fun(n: integer): string  the text of the case at size `n`
+  ---@return string masked, table mk
+  local function linear(label, n, build)
+    local masked, mk
+    local ok, best, budget = grows_linearly(function(size)
+      local t
+      t, masked, mk = elapsed(build(size))
+      return t
+    end, n)
+    H.ok(ok, ("%s (%.2f s, budget %.2f s)"):format(label, best, budget))
+    if not ok then
       -- the next cases would only run into the time limit of the spec file and hide this one
       error(label .. ": not linear, the remaining checks of this file are skipped", 0)
     end
-    return best, masked, mk
+    return masked, mk
+  end
+
+  ---A case that is `unit` repeated `n` times between `head` and `tail`.
+  local function run_of(unit, head, tail)
+    return function(n)
+      return (head or "") .. string.rep(unit, n) .. (tail or "")
+    end
+  end
+
+  -- the check itself, with played times: a machine that masks 5, 12 or 50 times slower than the
+  -- 0.05 s of the unclosed brackets is no finding, quadratic work is one on any machine --------
+  do
+    for _, slower in ipairs({ 1, 5, 12, 50 }) do
+      H.ok((grows_linearly(function(n)
+        return slower * 0.05 * n / 15000
+      end, 15000)), ("linear work on a machine %d times slower"):format(slower))
+      H.falsy((grows_linearly(function(n)
+        return slower * 5 * (n / 15000) ^ 2
+      end, 15000)), ("quadratic work on a machine %d times slower"):format(slower))
+    end
+    local runs = 0
+    H.ok((grows_linearly(function(n)
+      runs = runs + 1
+      return (runs == 2 and 10 or 1) * n / 15000
+    end, 15000)), "one load spike is no finding: the best run counts")
   end
 
   -- look-ahead is bounded: a line of unclosed brackets or parentheses is linear -----
   do
-    linear("unclosed brackets", string.rep("[a ", 60000))
-    linear("unclosed destinations", string.rep("[a](", 40000))
-    linear("unmatched backtick runs", string.rep("`` `", 40000))
+    linear("unclosed brackets", 15000, run_of("[a "))
+    linear("unclosed destinations", 40000, run_of("[a]("))
+    linear("unmatched backtick runs", 40000, run_of("`` `"))
     local masked = mask.mask("[Text](a.md) und [Mehr](b.md)")
     H.eq(masked, "{1}Text{2} und {3}Mehr{4}", "ordinary links are not affected by the budget")
   end
@@ -284,10 +312,11 @@ return function(H)
     _, mk = mask.mask("Ein [Link](a.md) und `Code` im Text.")
     H.falsy(mk.degraded, "an ordinary unit is not")
 
-    linear("a long word before an address", string.rep("a", 60000) .. " mail me@example.org")
+    linear("a long word before an address", 60000, run_of("a", "", " mail me@example.org"))
     linear(
       "an address next to a data URI",
-      "mail me@example.org ![x](data:image/png;base64," .. string.rep("QUJD", 30000) .. ")"
+      30000,
+      run_of("QUJD", "mail me@example.org ![x](data:image/png;base64,", ")")
     )
     local masked = mask.mask("Mail an max.muster@example.org oder _x@y.de, ok")
     H.eq(
@@ -299,14 +328,15 @@ return function(H)
   -- Many addresses, many comment openers: the search for the next special character and for
   -- `-->` is not repeated to the end of the unit once per address / opener -------------
   do
-    local _, masked, m =
-      linear("12000 addresses and no other special character", string.rep("foo@bar.com ", 12000))
+    local masked, m =
+      linear("12000 addresses and no other special character", 12000, run_of("foo@bar.com "))
     H.eq(#m.toks, 12000, "every address is masked")
     H.eq(masked:sub(1, 12), "{1} {2} {3} ", "and in order")
-    linear("30000 unclosed comment openers", "Wort " .. string.rep("<!-- ", 30000))
+    linear("30000 unclosed comment openers", 30000, run_of("<!-- ", "Wort "))
     linear(
       "comment openers whose `-->` lies beyond the link text",
-      "Wort [" .. string.rep("<!-- ", 20000) .. "](a.md) -->"
+      20000,
+      run_of("<!-- ", "Wort [", "](a.md) -->")
     )
     masked = mask.mask("a <!-- note --> b <!-- c --> d")
     H.eq(masked, "a {1} b {2} d", "closed comments are still masked, each by its own `-->`")
@@ -317,22 +347,21 @@ return function(H)
   -- no gsub that restarts at every byte of a run of punctuation, no pattern that backtracks
   -- over a name, no search to the end of the run once per candidate ----------------------------
   do
-    local rep = string.rep
     local cases = {
-      { "`www.` address, a run of `)`, a letter", "www.a.b" .. rep(")", 40000) .. "x" },
-      { "URL, a run of `)`, a letter", "https://a.b/" .. rep(")", 40000) .. "x" },
-      { "URL, a run of `:`, a letter", "Text https://example.com/" .. rep(":", 50000) .. "x" },
-      { "`https://` and a run of dots", "https://" .. rep(".", 50000) .. "x" },
-      { "`www.a.` and a run of dots", "www.a." .. rep(".", 50000) .. "x" },
-      { "`<`, a long name, no `>`", "<" .. rep("a", 40000) },
-      { "`</`, a long name, no `>`", "</" .. rep("a", 40000) },
-      { "`<a:a:a:...`", "<a" .. rep(":a", 20000) },
-      { "many `https://` in the text of a link", "[" .. rep("https://", 8000) .. "](x)" },
-      { "many `[^a` and no `]`", rep("[^a", 20000) },
-      { "many `[^` and no `]`", rep("[^", 30000) },
+      { "`www.` address, a run of `)`, a letter", 40000, ")", "www.a.b", "x" },
+      { "URL, a run of `)`, a letter", 40000, ")", "https://a.b/", "x" },
+      { "URL, a run of `:`, a letter", 50000, ":", "Text https://example.com/", "x" },
+      { "`https://` and a run of dots", 50000, ".", "https://", "x" },
+      { "`www.a.` and a run of dots", 50000, ".", "www.a.", "x" },
+      { "`<`, a long name, no `>`", 40000, "a", "<" },
+      { "`</`, a long name, no `>`", 40000, "a", "</" },
+      { "`<a:a:a:...`", 20000, ":a", "<a" },
+      { "many `https://` in the text of a link", 8000, "https://", "[", "](x)" },
+      { "many `[^a` and no `]`", 20000, "[^a" },
+      { "many `[^` and no `]`", 30000, "[^" },
     }
     for _, c in ipairs(cases) do
-      linear(c[1], c[2])
+      linear(c[1], c[2], run_of(c[3], c[4], c[5]))
     end
 
     -- the trim of the sentence punctuation is what it was
