@@ -235,15 +235,15 @@ return function(H)
       local orig_version = vim.version
       local orig_spell = vim.spell
       vim.version = function()
-        return { major = 0, minor = 8, patch = 0 }
+        return { major = 0, minor = 10, patch = 4 }
       end
       vim.spell = {}
 
       capture()
       health = reload_health()
       health.check()
-      H.contains(text(), "Neovim 0.8.0", "an old version is named by number")
-      H.contains(text(), "language.nvim requires 0.9+", "and called out as too old")
+      H.contains(text(), "Neovim 0.10.4", "an old version is named by number")
+      H.contains(text(), "language.nvim requires 0.11+", "and called out as too old")
       H.contains(
         text(),
         "vim.spell.check missing — native spell provider unavailable",

@@ -40,7 +40,7 @@ long/blocking work asynchronously with cancellation and timeouts.
 ==============================================================================
 2. REQUIREMENTS                                         *language-requirements*
 
-    - Neovim >= 0.9 (0.10+ recommended for `vim.system`)
+    - Neovim >= 0.11 (as lib.nvim)
     - WKDSteve/lib.nvim
     - curl (for translation)
     - Optional: folke/trouble.nvim (nicer list; pcall-guarded)

@@ -10,7 +10,7 @@ to choose from, never a broken install.
 
 | Section | Checks |
 |---|---|
-| Neovim | `>= 0.9` required (`error` below it); `vim.spell.check` (the native spell provider) |
+| Neovim | `>= 0.11` required (`error` below it); `vim.spell.check` (the native spell provider) |
 | `lib.nvim` (required dependency) | The plugin itself, plus `lib.nvim.bindings.usercmd.composer` (the `:Spellcheck`/`:Translate`/`:TranslateReplace` command layer) |
 | ui.nvim (popup, panel and pickers) | `ui.kit` loadable? `warn` (never `error`: nothing in `setup()` needs it) when not — the default `:Translate` popup, the spell panel and item menu, the pickers and the history window open through it, so the first use would raise a Lua error. The composer sections at the end are skipped without a second message when an old `lib.nvim` lacks the composer (the `lib.nvim` section has said so already) |
 | Spell providers (optional external tools) | `typos`, `cspell`, `codespell` — each independently `info` if missing; separately, `node` for the persistent `cspell` sidecar (`spell.providers.buffer = "cspell_server"`) |

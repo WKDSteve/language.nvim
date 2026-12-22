@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| Neovim | **0.9+** (0.10+ recommended, for `vim.system`) |
+| Neovim | **0.11+** (as `lib.nvim`) |
 | [lib.nvim](https://github.com/WKDSteve/lib.nvim) | the command composer, the bindings layer and the shared helpers |
 | `curl` | required for translation and thesaurus — carries the HTTP requests |
 
