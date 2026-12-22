@@ -17,14 +17,15 @@ return function(H)
 
   local function original_map() end
   local function original_cmd() end
+  -- Neovim 0.11 does not report the Lua function of a command, so the harness can only put back one made of a string
+  -- there; 0.12 can do both.
+  local reports_callback = vim.fn.has("nvim-0.12") == 1
+  local body = reports_callback and original_cmd or "echo 1"
+  local definition = reports_callback and "original cmd" or body
 
   -- A pre-existing global map and command, as another plugin would own them.
   vim.keymap.set("n", LHS, original_map, { desc = "original map" })
-  vim.api.nvim_create_user_command(
-    CMD,
-    original_cmd,
-    { nargs = "?", bang = true, desc = "original cmd" }
-  )
+  vim.api.nvim_create_user_command(CMD, body, { nargs = "?", bang = true, desc = "original cmd" })
 
   -- Replaced inside the tracked window: the original comes back ------------
   local restore = H.track()
@@ -38,7 +39,7 @@ return function(H)
   )
   H.eq(probe_map() and probe_map().desc, "original map", "and its old desc")
   local cmd = vim.api.nvim_get_commands({})[CMD]
-  H.eq(cmd and cmd.callback, original_cmd, "a replaced command gets its old callback back")
+  H.eq(cmd and (cmd.callback or cmd.definition), body, "a replaced command gets its old body back")
   H.eq(cmd and cmd.nargs, "?", "with its old nargs")
   H.eq(cmd and cmd.bang, true, "and its old bang")
 
@@ -49,8 +50,8 @@ return function(H)
   restore()
   H.eq(probe_map() and probe_map().callback, original_map, "a removed map is set again")
   cmd = vim.api.nvim_get_commands({})[CMD]
-  H.eq(cmd and cmd.callback, original_cmd, "a removed command is created again")
-  H.eq(cmd and cmd.definition, "original cmd", "with its desc")
+  H.eq(cmd and (cmd.callback or cmd.definition), body, "a removed command is created again")
+  H.eq(cmd and cmd.definition, definition, "with its desc")
 
   -- H.tracked: a failing body is still restored, and its error survives ----
   local bufs = #vim.api.nvim_list_bufs()

@@ -137,7 +137,9 @@ local function restore_keymaps(before)
   end
 end
 
---- Re-create a user command from what `nvim_get_commands` reported for it.
+--- Re-create a user command from what `nvim_get_commands` reported for it. Neovim 0.12 reports the functions of a
+--- command (`callback`, `preview`); 0.11 says only that there is a preview, and nothing of a Lua callback, so a command
+--- made with a Lua function cannot be put back there.
 ---@param name string
 ---@param c table
 local function create_command(name, c)
@@ -148,7 +150,7 @@ local function create_command(name, c)
     register = c.register,
     keepscript = c.keepscript,
     addr = c.addr,
-    preview = c.preview,
+    preview = type(c.preview) == "function" and c.preview or nil,
   }
   if c.range == "." then
     opts.range = true
