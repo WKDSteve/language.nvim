@@ -131,7 +131,14 @@ end
 ---@return string
 function M.key(engine, model, target, source, text)
   local head = table.concat({ engine, model or "", target:lower(), (source or ""):lower() }, "\0")
-  return vim.fn.sha256(head .. "\0" .. text):sub(1, 32)
+  local id = head .. "\0" .. text
+  -- Neovim 0.11 hands a string with a NUL to `vim.fn` as a Blob, which its sha256 refuses (E976); 0.12 hashes the
+  -- bytes. Only the refused case gets another separator: the keys of an existing disk file stay valid.
+  local ok, hash = pcall(vim.fn.sha256, id)
+  if not ok then
+    hash = vim.fn.sha256((id:gsub("%z", "\1")))
+  end
+  return hash:sub(1, 32)
 end
 
 ---@param key string

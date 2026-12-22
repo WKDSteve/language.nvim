@@ -33,6 +33,28 @@ return function(H)
     )
   end
 
+  -- key on Neovim 0.11: `vim.fn.sha256` refuses a string with a NUL (it arrives as a Blob) ------
+  do
+    local sha256 = vim.fn.sha256
+    vim.fn.sha256 = function(text)
+      if text:find("\0", 1, true) then
+        error("Vim:E976: Using a Blob as a String", 0)
+      end
+      return sha256(text)
+    end
+    local ok, err = pcall(function()
+      local base = cache.key("deepl", nil, "EN", "DE", "Hallo Welt")
+      H.eq(#base, 32, "a fixed-length hash without the NUL")
+      H.eq(cache.key("deepl", nil, "EN", "DE", "Hallo Welt"), base, "stable without the NUL")
+      H.ok(
+        cache.key("a", "b", "EN", nil, "x") ~= cache.key("a", nil, "EN", nil, "bx"),
+        "fields cannot run into each other without the NUL"
+      )
+    end)
+    vim.fn.sha256 = sha256
+    assert(ok, err)
+  end
+
   -- memory ------------------------------------------------------------------------------------
   do
     H.eq(cache.get("nokey"), nil)
