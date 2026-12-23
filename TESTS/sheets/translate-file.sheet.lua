@@ -29,7 +29,5 @@ return {
     { expect = [[#_G.L.calls("curl") >= 1]], note = "the engine was asked" },
   },
   judge = {},
-  manual = {
-    "Once with the real network: :Translate DE path=README.md writes README.DE.md in German",
-  },
+  manual = {}, -- the real network: translate-live.sheet.lua
 }

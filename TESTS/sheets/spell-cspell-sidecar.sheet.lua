@@ -39,7 +39,5 @@ return {
     { expect = [[#_G.L.calls("npm") == 1]], note = "npm was asked once where cspell lives" },
   },
   judge = {},
-  manual = {
-    "Once with cspell installed globally (npm i -g cspell): the panel shows cspell's findings, a second check is instant",
-  },
+  manual = {}, -- the real cspell: spell-cspell-real.sheet.lua
 }

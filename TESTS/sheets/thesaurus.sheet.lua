@@ -34,6 +34,7 @@ return {
   },
   judge = {},
   manual = {
+    -- The real Datamuse for the first synonym: thesaurus-live.sheet.lua. The menu (no count) is a person's look.
     "Once with the real network: <leader>th on an English word opens a menu of synonyms",
   },
 }

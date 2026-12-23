@@ -37,7 +37,5 @@ return {
     },
   },
   judge = {},
-  manual = {
-    "Once with the real network: :Translate DE --output=replace buffer on an English line gives German text",
-  },
+  manual = {}, -- the real network: translate-live.sheet.lua
 }

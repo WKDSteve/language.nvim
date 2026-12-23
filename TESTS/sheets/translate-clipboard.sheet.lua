@@ -39,6 +39,8 @@ return {
   },
   judge = {},
   manual = {
+    -- Not a sheet: it would replace the clipboard of the machine it runs on, and the point is that another program
+    -- receives it. A sheet with `clipboard = "real"` (testing.nvim sheets step clipboard) can read it back later.
     "Once in the real editor: :Translate DE --output=clipboard buffer, then paste in another program",
   },
 }

@@ -35,7 +35,5 @@ return {
     },
   },
   judge = {},
-  manual = {
-    "Once with typos installed: :Spellcheck cwd in a real project lists its typos in the panel",
-  },
+  manual = {}, -- the real typos: spell-typos-real.sheet.lua
 }
