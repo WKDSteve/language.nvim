@@ -90,6 +90,11 @@ require("language").setup({
   -- in the tree buffer: { key = { check = "<leader>sc", translate = "<leader>st" } }.
   -- false: not offered. See docs/FEATURES/SPELL.md and TRANSLATE.md.
   tree = true,
+
+  -- A transcript that media.nvim has just written (`User MediaTranscriptWritten`): one message names
+  -- the `:Translate` command for it. Never translates by itself; no media.nvim, no event.
+  -- false: not offered. See docs/FEATURES/TRANSLATE.md.
+  media = true,
   which_key = { enable = true },
 
   -- One-time "which CLI tools does this plugin want, and why" popup on

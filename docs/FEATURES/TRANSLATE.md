@@ -683,6 +683,33 @@ same way for any path.
 - **Module:** `integrations/tree.lua`
 - **Config:** `opts.tree` (default `true`), `opts.translate.default_target`
 
+## A transcript from media.nvim
+
+[media.nvim](https://github.com/WKDSteve/media.nvim) says `User MediaTranscriptWritten` (`{ path }`, the media
+file) after it wrote the sidecar `<file>.transcript.md`. language.nvim answers with one message that names the
+command for it, and nothing else:
+
+```
+Transcript written: /rec/talk.mp4.transcript.md
+Translate it: :Translate EN path=/rec/talk.mp4.transcript.md
+```
+
+The language is `translate.default_target`, English without one. **Nothing is translated from here**: a
+translation sends the text to an engine (the default one is a web service), so it stays a command the person
+runs. A folder of recordings written in a burst is one message after a quiet moment of a quarter of a second,
+not one per file. A path with a blank in it is offered as the equivalent
+`:lua require("language").translate(...)` call, since a command line is split at blanks. Only the event's name
+is listened for: without media.nvim nothing fires and language.nvim is as it was.
+
+```lua
+require("language").setup({
+  media = false, -- not offered
+})
+```
+
+- **Module:** `integrations/media.lua`
+- **Config:** `opts.media` (default `true`), `opts.translate.default_target`
+
 ## Office documents (PowerPoint, Word)
 
 `:TranslateOffice <file> <lang>` translates a `.pptx` or `.docx` into a copy next to it

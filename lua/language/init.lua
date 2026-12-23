@@ -53,6 +53,17 @@ function M.setup(opts)
     end
   end)
 
+  -- A transcript that media.nvim wrote: offer to translate it (only a message, never a translation).
+  -- Soft: only the event's name is listened for. `media = false` leaves it out.
+  pcall(function()
+    local integration = require("language.integrations.media")
+    if cfg.media == false then
+      integration.unregister()
+    else
+      integration.register()
+    end
+  end)
+
   if cfg.spell and cfg.spell.programming_dict then
     require("language.spell.programming_dict").ensure()
   end
