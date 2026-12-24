@@ -72,10 +72,10 @@ the JSON quoting of each text. This is the unit of `translate.max_chars`.
 
 | Engine | Block budget (cost units) | Payload |
 | --- | --- | --- |
-| google | 15 000 | POST body on stdin (`--data-urlencode q@-`): neither in the URL nor in argv |
+| google | 15 000 | url-encoded POST body on stdin: neither in the URL nor in argv |
 | shell | 6000 on Windows, 20 000 elsewhere | stdin, never argv (a `trans.cmd` shim runs through `cmd.exe /c`); `trans` translates it line by line, one request per non-empty line, and `translate.timeout_ms` is granted per such line |
 | custom | same as shell; `translate.custom.max_bytes` replaces it | whatever `cmd` builds; a `stdin` field of the returned argv goes to the process on stdin |
-| deepl | 50 lines, 60 000 | key **and** JSON body on stdin (`curl -K -`), never argv |
+| deepl | 50 lines, 60 000 | key on stdin (`curl -K -`), JSON body through a private temporary file (removed when curl ends): neither in argv |
 
 - **Blank lines at the edge of a block are layout, not content.** The engines
   trim them (gtx drops leading and trailing newlines, `trans` output is
@@ -107,7 +107,7 @@ the JSON quoting of each text. This is the unit of `translate.max_chars`.
   call. `nil` (the default) takes the engine's own: `300` ms for `google` and
   `shell` (both use the keyless endpoint, which answers a burst with HTTP 429),
   `0` for the others; `0` turns it off.
-- A rate limit is named as such: `google` reads the HTTP status (`curl -w`) and
+- A rate limit is named as such: `google` reads the HTTP status and
   reports HTTP 429, another non-2xx status or an HTML page instead of JSON
   plainly, and the call stops at that block.
 - A block that comes back with another line count than was sent (the engine
@@ -279,7 +279,7 @@ the units on the Windows curl path. It reproduces on a current machine too: with
 the text as one argv element, `curl` hands a loopback server `?1?` for the
 Unicode pair and `{1}` for the ASCII one (and even `ü` arrives as the single
 byte `%FC`, not UTF-8, which is why an argv-based `custom` engine is the weak
-spot on Windows, while `google`, `deepl` and `shell` send stdin). See
+spot on Windows, while `google`, `deepl` and `shell` keep the text out of argv). See
 [non-ASCII text on Windows](#non-ascii-text-on-windows) for the cause.
 `TESTS/translate_markdown_curl_spec.lua` runs the whole pipeline through a real
 curl and a loopback server to keep it that way.
@@ -551,7 +551,7 @@ change the code page of another program, so the text has to bypass argv.
 
 | Engine | Non-ASCII text on Windows |
 | --- | --- |
-| google, deepl | safe: the text goes to curl on stdin |
+| google, deepl | safe: the text goes to curl on stdin (`google`) or through a temporary file (`deepl`) |
 | shell | safe: the text goes to `trans` on stdin |
 | ai | depends on ai.nvim's transport (not measured here) |
 | custom | safe with the `stdin` field; text in an argv element depends on the program's build |

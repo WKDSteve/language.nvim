@@ -1100,12 +1100,12 @@ return function(H)
   package.loaded["language.translate.providers.registry"] = nil
   package.loaded["language.translate.providers.google"] = nil
   local runs, stdins = {}, {}
-  local real_job = package.loaded["language.util.job"]
-  package.loaded["language.util.job"] = {
-    run = function(argv, opts)
-      runs[#runs + 1] = argv
-      stdins[#stdins + 1] = opts.stdin
-      opts.on_done(true, '[[["x","y"]]]', "")
+  local real_http = package.loaded["language.translate.providers.http"]
+  package.loaded["language.translate.providers.http"] = {
+    post = function(url, request, on_done)
+      runs[#runs + 1] = url
+      stdins[#stdins + 1] = request.body_stdin
+      on_done(true, { status = 200, body = '[[["x","y"]]]' })
       return { cancel = function() end }
     end,
   }
@@ -1129,13 +1129,11 @@ return function(H)
   vim.notify = notify_before
   H.eq(g_warned, 1, "the merged lines of the stub are reported once")
   H.ok(#runs > 1, "google through the registry: the input is split into several requests")
-  for _, argv in ipairs(runs) do
-    for _, a in ipairs(argv) do
-      H.ok(#a < 32700, "no argv element comes near the Windows limit")
-    end
+  for _, url in ipairs(runs) do
+    H.ok(#url < 200, "the text is not part of the URL")
   end
   for _, body in ipairs(stdins) do
-    H.ok(#body <= 15000, "every request body stays within the google budget")
+    H.ok(#vim.uri_decode(body) - 2 <= 15000, "every request body stays within the google budget")
   end
   H.eq(gdone, 1, "cb exactly once")
   H.ok(gok, "success")
@@ -1145,10 +1143,11 @@ return function(H)
   -- Before the body moved to stdin the budget was the percent-encoded length 5000:
   -- a ~3 600 character prose line or a 600 character Japanese line was refused.
   local echo_runs = {}
-  package.loaded["language.util.job"] = {
-    run = function(argv, opts)
-      echo_runs[#echo_runs + 1] = { argv = argv, stdin = opts.stdin }
-      opts.on_done(true, vim.json.encode({ { { (opts.stdin or ""):upper() } } }), "")
+  package.loaded["language.translate.providers.http"] = {
+    post = function(_, request, on_done)
+      local text = vim.uri_decode((request.body_stdin:gsub("^q=", "")))
+      echo_runs[#echo_runs + 1] = { text = text }
+      on_done(true, { status = 200, body = vim.json.encode({ { { text:upper() } } }) })
       return { cancel = function() end }
     end,
   }
@@ -1185,44 +1184,42 @@ return function(H)
   H.eq(#g3.result, 1, "and still comes back as one line")
   H.eq(g3.result[1], huge:upper(), "re-joined without losing a word")
   for _, req in ipairs(echo_runs) do
-    H.ok(#req.stdin <= 15000, "each piece fits the request budget")
+    H.ok(#req.text <= 15000, "each piece fits the request budget")
   end
 
   -- google: a rate limit or an HTML page is named as such, not "invalid response" ---------
   do
-    local answer, seen_argv
-    package.loaded["language.util.job"] = {
-      run = function(argv, opts)
-        seen_argv = argv
-        opts.on_done(true, answer, "")
+    local answer
+    package.loaded["language.translate.providers.http"] = {
+      post = function(_, _, on_done)
+        on_done(true, answer)
         return { cancel = function() end }
       end,
     }
     package.loaded["language.translate.providers.google"] = nil
     local graw = require("language.translate.providers.google")
     H.eq(graw.limits.pause_ms, 300, "google pauses between the blocks of one call by default")
-    ---@param out string
+    ---@param body string
+    ---@param status? integer
     ---@return table
-    local function gtx(out)
-      answer = out
+    local function gtx(body, status)
+      answer = { status = status or 200, body = body }
       local res
       graw.translate({ "Hallo" }, "EN", nil, {}, function(o, got)
         res = { ok = o, result = got }
       end)
       return res
     end
-    local ok200 = gtx('[[["Hello","Hallo"]]]\n200')
+    local ok200 = gtx('[[["Hello","Hallo"]]]')
     H.ok(ok200.ok, "a JSON answer with status 200 is translated")
-    H.eq(ok200.result[1], "Hello", "the status line is not part of the text")
-    H.ok(vim.tbl_contains(seen_argv, "-w"), "curl is asked for the HTTP status")
-    H.ok(gtx('[[["Hello","Hallo"]]]').ok, "an answer without a status line still parses")
-    local r429 = gtx("<html><body>Too Many Requests</body></html>\n429")
+    H.eq(ok200.result[1], "Hello", "the translated text")
+    local r429 = gtx("<html><body>Too Many Requests</body></html>", 429)
     H.falsy(r429.ok, "HTTP 429 fails the request")
     H.contains(r429.result, "rate limited", "naming the rate limit")
     H.contains(r429.result, "HTTP 429", "and the status")
-    local r503 = gtx("Service Unavailable\n503")
+    local r503 = gtx("Service Unavailable", 503)
     H.contains(r503.result, "HTTP 503", "another error status is named")
-    local rhtml = gtx("<!DOCTYPE html><html>sorry</html>\n200")
+    local rhtml = gtx("<!DOCTYPE html><html>sorry</html>")
     H.falsy(rhtml.ok, "an HTML page instead of JSON fails")
     H.contains(rhtml.result, "HTML page", "and says what came back")
   end
@@ -1324,7 +1321,7 @@ return function(H)
     )
   end
 
-  package.loaded["language.util.job"] = real_job
+  package.loaded["language.translate.providers.http"] = real_http
   package.loaded["language.translate.providers.registry"] = nil
   package.loaded["language.translate.providers.google"] = nil
 end

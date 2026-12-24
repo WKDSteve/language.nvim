@@ -5,7 +5,7 @@
 | | |
 | --- | --- |
 | Neovim | **0.11+** (as `lib.nvim`) |
-| [lib.nvim](https://github.com/WKDSteve/lib.nvim) | the command composer, the bindings layer and the shared helpers |
+| [lib.nvim](https://github.com/WKDSteve/lib.nvim) | the command composer, the bindings layer and the shared helpers (keep it current: the `google` and `deepl` engines need its `net.curl` with `body_stdin`/`body_file`) |
 | `curl` | required for translation and thesaurus — carries the HTTP requests |
 
 ## Optional

@@ -25,6 +25,27 @@ return function(H)
     }
   end
 
+  --- Replace the HTTP seam of google/deepl (language.translate.providers.http) the same way: `calls` gets
+  --- the url and the request. What that request turns into on curl's command line is
+  --- translate_http_curl_spec.lua's subject.
+  ---@param ok boolean
+  ---@param response table|string
+  local function stub_http(ok, response)
+    calls = {}
+    package.loaded["language.translate.providers.http"] = {
+      post = function(url, request, on_done)
+        calls[#calls + 1] = { url = url, request = request }
+        on_done(ok, response)
+        return { cancel = function() end }
+      end,
+    }
+  end
+
+  ---@param body string
+  local function reply(body)
+    stub_http(true, { status = 200, body = body })
+  end
+
   --- Force a fresh require of a provider module so it picks up the just-set
   --- `language.util.job` stub instead of a cached reference to the real one.
   ---@param name string
@@ -40,7 +61,8 @@ return function(H)
   -- rather than assuming curl is installed.
   local curl_present = vim.fn.executable("curl") == 1
 
-  stub_job(true, '[[["Bonjour","hello",null,null,1]],null,"en"]')
+  local real_http = package.loaded["language.translate.providers.http"]
+  reply('[[["Bonjour","hello",null,null,1]],null,"en"]')
   local google = reload("language.translate.providers.google")
   H.eq(google.available({}), curl_present, "available() tracks whether curl is on PATH")
 
@@ -48,28 +70,21 @@ return function(H)
   google.translate({ "hello" }, "FR", nil, { timeout_ms = 1000 }, function(ok2, result)
     done, ok_r, result_r = true, ok2, result
   end)
-  H.ok(done, "translate() resolves via the stubbed job synchronously")
+  H.ok(done, "translate() resolves via the stubbed request synchronously")
   H.ok(ok_r, "a well-formed gtx response is a success")
   H.eq(result_r[1], "Bonjour", "the first segment's translated text is extracted")
-  H.eq(calls[1].argv[1], "curl", "curl is the argv[1]")
-  H.contains(table.concat(calls[1].argv, " "), "tl=FR", "the target language is in the query")
-  -- The text is a POST body on stdin (`--data-urlencode q@-`): not in the URL, so
-  -- no percent-encoding budget, and not in argv, so no command-line limit.
-  H.contains(
-    table.concat(calls[1].argv, " "),
-    "q@-",
-    "curl url-encodes the body it reads from stdin"
-  )
-  H.eq(calls[1].opts.stdin, "hello", "the source text is the stdin of the request")
-  H.excludes(table.concat(calls[1].argv, " "), "hello", "and not an argv element")
-  H.excludes(table.concat(calls[1].argv, " "), " -G", "it is a POST, not a GET with a query")
+  H.contains(calls[1].url, "tl=FR", "the target language is in the query")
+  -- The text is a form body on stdin: not in the URL, so no percent-encoding budget there.
+  H.eq(calls[1].request.body_stdin, "q=hello", "the source text is the body of the request")
+  H.excludes(calls[1].url, "hello", "and not part of the URL")
+  H.eq(calls[1].request.timeout_ms, 1000, "with the configured time limit")
 
-  -- Embedded newlines (blank lines included) reach the endpoint untouched.
-  google.translate({ "a", "", "b & c=d" }, "FR", nil, {}, function() end)
+  -- Embedded newlines (blank lines included) reach the endpoint, everything reserved encoded.
+  google.translate({ "a", "", "b & c=d+\u{00FC}" }, "FR", nil, {}, function() end)
   H.eq(
-    calls[#calls].opts.stdin,
-    "a\n\nb & c=d",
-    "lines are joined with newlines, nothing else changes"
+    calls[#calls].request.body_stdin,
+    "q=a%0A%0Ab%20%26%20c%3Dd%2B%C3%BC",
+    "lines are joined with newlines and form-encoded"
   )
 
   -- Whitespace-only text has nothing to translate: no request, the lines come back as they are.
@@ -86,7 +101,7 @@ return function(H)
   H.eq(google.limits.max_bytes, 15000, "the budget is the raw body size")
   H.eq(google.limits.cost, nil, "plain bytes, no percent-encoding cost")
 
-  stub_job(true, "not json at all")
+  reply("not json at all")
   google = reload("language.translate.providers.google")
   local done2, ok2r, err2r = false, nil, nil
   google.translate({ "hi" }, "FR", nil, {}, function(ok3, result)
@@ -96,17 +111,17 @@ return function(H)
   H.falsy(ok2r, "malformed JSON is a failure")
   H.contains(err2r, "invalid translation response", "with a specific reason")
 
-  stub_job(false, "", "curl: connection refused")
+  stub_http(false, "curl: connection refused")
   google = reload("language.translate.providers.google")
   local done3, ok3r, err3r = false, nil, nil
   google.translate({ "hi" }, "FR", nil, {}, function(ok4, result)
     done3, ok3r, err3r = true, ok4, result
   end)
   H.ok(done3, "resolves")
-  H.falsy(ok3r, "a job failure is passed through as a failure")
+  H.falsy(ok3r, "a transport failure is passed through as a failure")
   H.eq(err3r, "curl: connection refused", "with the underlying error text, not relabelled")
 
-  stub_job(true, "")
+  reply("")
   google = reload("language.translate.providers.google")
   local empty_done, empty_ok, empty_result = false, nil, nil
   google.translate({}, "FR", nil, {}, function(ok5, result)
@@ -115,10 +130,10 @@ return function(H)
   H.ok(empty_done, "empty input short-circuits without a job at all")
   H.ok(empty_ok, "trivially successful")
   H.eq(#empty_result, 0, "with an empty result")
-  H.eq(#calls, 0, "and job.run was never called for empty input")
+  H.eq(#calls, 0, "and nothing was sent for empty input")
 
   -- deepl.lua ---------------------------------------------------------------
-  stub_job(true, [[{"translations":[{"text":"Bonjour"}]}]])
+  reply([[{"translations":[{"text":"Bonjour"}]}]])
   local deepl = reload("language.translate.providers.deepl")
   H.falsy(deepl.available({}), "no key configured (and no env var): unavailable")
   H.eq(
@@ -140,76 +155,40 @@ return function(H)
   H.ok(d_done, "resolves")
   H.ok(d_ok, "a well-formed response is a success")
   H.eq(d_result[1], "Bonjour", "translations[1].text is extracted")
-  H.contains(
-    table.concat(calls[1].argv, " "),
-    "api-free.deepl.com",
-    "a ':fx' key hits the free host"
-  )
+  H.contains(calls[1].url, "api-free.deepl.com", "a ':fx' key hits the free host")
 
-  -- SEC-10: the auth key must never be an argv element (visible via the
-  -- process list); it travels as a curl `-K -` config read from stdin.
-  H.excludes(table.concat(calls[1].argv, " "), "abc123:fx", "the key is not in argv at all")
-  H.contains(table.concat(calls[1].argv, " "), "-K -", "curl is told to read a config from stdin")
-  H.contains(
-    calls[1].opts.stdin,
-    "Authorization: DeepL-Auth-Key abc123:fx",
-    "the key travels as the stdin-piped curl config instead"
-  )
-
-  -- The JSON body travels on stdin too (a large body as one argv element hits
-  -- the Windows command-line limit and shows the text in the process list).
-  H.excludes(table.concat(calls[1].argv, " "), "hello", "the text is not in argv either")
-  H.excludes(table.concat(calls[1].argv, " "), "-d", "no -d body argument")
-  -- LUA-02: the quoting of that config is lib.nvim's one copy. A stand-in proves
-  -- DeepL goes through it instead of carrying an escaper of its own.
-  local real_curl = package.loaded["lib.nvim.net.curl"]
-  package.loaded["lib.nvim.net.curl"] = {
-    config_quote = function(value)
-      return "<" .. value .. ">"
-    end,
-  }
-  stub_job(true, [[{"translations":[{"text":"x"}]}]])
-  local deepl_lib = reload("language.translate.providers.deepl")
-  deepl_lib.translate({ "hi" }, "FR", nil, { deepl = { api_key = "k1" } }, function() end)
-  H.contains(
-    calls[1].opts.stdin,
-    "header = <Authorization: DeepL-Auth-Key k1>",
-    "the header is quoted by lib.nvim.net.curl.config_quote"
-  )
-  H.contains(calls[1].opts.stdin, "data = <{", "and so is the body")
-  package.loaded["lib.nvim.net.curl"] = { config_quote = "not a function" }
-  stub_job(true, "{}")
-  deepl_lib = reload("language.translate.providers.deepl")
-  local old_ok, old_err
-  deepl_lib.translate({ "hi" }, "FR", nil, { deepl = { api_key = "k1" } }, function(ok_o, err_o)
-    old_ok, old_err = ok_o, err_o
-  end)
-  H.falsy(old_ok, "an old lib.nvim without config_quote is a failure ...")
-  H.contains(old_err, "lib.nvim", "... that says what to update")
-  H.eq(#calls, 0, "and no request was made")
-  package.loaded["lib.nvim.net.curl"] = real_curl
-  stub_job(true, [[{"translations":[{"text":"Bonjour"}]}]])
-  deepl = reload("language.translate.providers.deepl")
-  deepl.translate({ "hello" }, "FR", nil, { deepl = { api_key = "abc123:fx" } }, function() end)
-
-  H.contains(calls[1].opts.stdin, 'data = "{', "the body is a `data` line of the stdin config")
-  H.contains(calls[1].opts.stdin, [=[\"text\":[\"hello\"]]=], "with the JSON quoted for curl")
+  -- SEC-10: the key travels as a secret header (curl config on stdin), the text in a body file.
+  H.excludes(calls[1].url, "abc123", "the key is not in the URL")
   H.eq(
-    #vim.split(calls[1].opts.stdin, "\n", { plain = true }),
-    3,
-    "two settings, then the final newline"
+    calls[1].request.secret_headers.Authorization,
+    "DeepL-Auth-Key abc123:fx",
+    "the key is a secret header"
   )
+  H.excludes(vim.inspect(calls[1].request.headers), "abc123", "and no plain header")
+  H.eq(vim.json.decode(calls[1].request.body_tmpfile).text[1], "hello", "the text is the body file")
+  H.eq(calls[1].request.body_stdin, nil, "stdin belongs to the key")
 
-  stub_job(true, [[{"translations":[{"text":"x"}]}]])
+  -- Whatever an error says, it does not carry the key.
+  stub_http(false, "curl: (3) bad header DeepL-Auth-Key abc123:fx")
+  deepl = reload("language.translate.providers.deepl")
+  local red
+  deepl.translate({ "hi" }, "FR", nil, { deepl = { api_key = "abc123:fx" } }, function(_, e)
+    red = e
+  end)
+  H.excludes(red, "abc123:fx", "a transport error is redacted")
+  reply([[{"message":"wrong key abc123:fx"}]])
+  deepl = reload("language.translate.providers.deepl")
+  deepl.translate({ "hi" }, "FR", nil, { deepl = { api_key = "abc123:fx" } }, function(_, e)
+    red = e
+  end)
+  H.excludes(red, "abc123:fx", "so is a message of the service")
+
+  reply([[{"translations":[{"text":"x"}]}]])
   deepl = reload("language.translate.providers.deepl")
   deepl.translate({ "hi" }, "FR", nil, { deepl = { api_key = "abc123" } }, function() end)
-  H.contains(
-    table.concat(calls[1].argv, " "),
-    "api.deepl.com",
-    "a non-':fx' key hits the paid host"
-  )
+  H.contains(calls[1].url, "api.deepl.com", "a non-':fx' key hits the paid host")
 
-  stub_job(true, [[{"message":"Quota exceeded"}]])
+  reply([[{"message":"Quota exceeded"}]])
   deepl = reload("language.translate.providers.deepl")
   local q_done, q_ok, q_err = false, nil, nil
   deepl.translate({ "hi" }, "FR", nil, { deepl = { api_key = "abc123" } }, function(ok7, result)
@@ -223,7 +202,7 @@ return function(H)
   deepl.translate({ "hi" }, "FR", nil, {}, function(ok8, result)
     nokey_done, nokey_ok, nokey_err = true, ok8, result
   end)
-  H.ok(nokey_done, "no key at all: resolves without even calling job.run")
+  H.ok(nokey_done, "no key at all: resolves without sending anything")
   H.falsy(nokey_ok, "as a failure")
   H.contains(nokey_err, "DEEPL_API_KEY", "naming the env var escape hatch")
 
@@ -234,6 +213,10 @@ return function(H)
     "DEEPL_API_KEY in the environment also makes it available (modulo curl)"
   )
   vim.env.DEEPL_API_KEY = nil
+
+  package.loaded["language.translate.providers.http"] = real_http
+  package.loaded["language.translate.providers.google"] = nil
+  package.loaded["language.translate.providers.deepl"] = nil
 
   -- shell.lua (translate-shell) ----------------------------------------------
   stub_job(true, "Bonjour le monde\n")
