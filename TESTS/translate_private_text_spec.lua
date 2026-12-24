@@ -96,9 +96,10 @@ return function(H)
       -- the bytes arrive as they are
       local sent = read("stdin")
       if engine == "google" then
-        H.eq(sent, table.concat(TEXT, "\n"), "google: the text is stdin, byte for byte")
+        H.eq(sent:sub(1, 2), "q=", "google: a form body is stdin")
+        H.eq(vim.uri_decode(sent:sub(3)), table.concat(TEXT, "\n"), "google: byte for byte")
       else
-        local header, body = sent:match('^header = "(.-)"\ndata = "(.*)"\n$')
+        local header, body = sent:match('^header = "(.-)"\ndata%-raw = "(.*)"\n$')
         H.eq(header, "Authorization: DeepL-Auth-Key " .. KEY, "deepl: the key is stdin")
         local unescape = { ["\\"] = "\\", ['"'] = '"', n = "\n", r = "\r", t = "\t", v = "\v" }
         local json = (body or ""):gsub("\\(.)", unescape)
@@ -137,7 +138,9 @@ return function(H)
     end
 
     -- an answer that repeats the key
-    fake_curl(([[printf '{"message":"key %s is not valid"}']]):format(KEY))
+    fake_curl(
+      ([[printf 'HTTP/1.1 403 Forbidden\r\n\r\n{"message":"key %s is not valid"}']]):format(KEY)
+    )
     local ok, message = translate("deepl")
     H.eq(ok, false, "deepl: the refusal is reported")
     H.eq(message, "DeepL: key <key> is not valid", "deepl: without the key")

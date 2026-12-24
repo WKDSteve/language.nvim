@@ -35,7 +35,7 @@ return {
     title = "The DeepL engine (translate.engine = 'deepl'): the same curl request with the API key on stdin",
     surface = { "config:translate.engine", "config:translate.deepl" },
     docs = "docs/FEATURES/TRANSLATE.md",
-    perf = "manual:needs a DeepL account (API key); its start is the language.util.job line of language.translate",
+    perf = "manual:needs a DeepL account (API key); its start is the lib.nvim.net.curl line of language.translate",
   },
   {
     id = "language.translate-shell",
