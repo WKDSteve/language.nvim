@@ -19,6 +19,9 @@ While the request is running, the lines may move (`replace`, `insert`, `--nocode
 result goes to where they are by then. If they were changed or deleted, or the file was
 read again, the buffer stays as it is, and the result is kept in a new buffer whose number
 is reported; with `--nocode` that holds for all ranges at once.
+`buffer`, `split`, `vsplit` and `tab` open the result in, or beside, the window the command
+was typed in; the focus moves there only for a user who is still in it. When that window is
+closed (for `buffer` also: when it shows something else), the number of the buffer is reported.
 
 - **Tab:** true
 - **Module:** `translate/init.lua`, `translate/output/init.lua`
