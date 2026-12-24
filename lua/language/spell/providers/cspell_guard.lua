@@ -361,11 +361,11 @@ end
 ---@param seen table<string, true>
 ---@return string|nil path, string|nil why
 local function look_up(dir, seen)
-  local at = dir
+  local at = dir ---@type string|nil
   while at do
     for _, names in ipairs({ project.CSPELL_CODE, project.CSPELL_DATA, { "package.json" } }) do
       for _, name in ipairs(names) do
-        local path = vim.fs.joinpath(at, name)
+        local path = project.join(at, name)
         local stat = uv.fs_lstat(path)
         if stat and stat.type ~= "directory" then
           local why = inspect(path, seen)
@@ -375,8 +375,7 @@ local function look_up(dir, seen)
         end
       end
     end
-    local up = vim.fs.dirname(at)
-    at = up ~= at and up or nil
+    at = project.above(at)
     coroutine.yield()
   end
 end
@@ -413,7 +412,7 @@ local function look_down(dir, seen)
         break
       end
       entries = entries + 1
-      local path = vim.fs.joinpath(at, name)
+      local path = project.join(at, name)
       local way = links
       if kind ~= "file" and kind ~= "directory" then
         local target = uv.fs_stat(path)

@@ -269,8 +269,39 @@ return function(H)
     end
     allowed({ ["cspell.yaml/a.md"] = "" }, "a folder of that name")
 
-    -- Too deep to look through.
+    -- A network share: its paths keep their two slashes, and nothing is looked for above it. The drive this runs on
+    -- is reached as a share of this machine, where that is allowed.
     local guard = require("language.spell.providers.cspell_guard")
+    local function first_hit(from, below)
+      local ended, hit
+      guard.check({ from }, below, function(path)
+        ended, hit = true, path
+      end)
+      vim.wait(20000, function()
+        return ended
+      end, 5)
+      H.ok(ended, "the look from " .. from .. " ends")
+      return hit
+    end
+    local share = vim.fs.normalize(root):gsub("^(%a):", "//localhost/%1$")
+    if vim.fn.has("win32") == 1 and vim.uv.fs_stat(share) then
+      local top = assert(share:match("^//[^/]+/[^/]+"))
+      dir = share .. project({ ["cspell.config.js"] = "", ["p/a.md"] = "" }):sub(#root + 1)
+      H.contains(first_hit(dir .. "/p", nil) or "", dir, "above a folder on a share: found")
+      dir = share .. project({ ["sub/cspell.config.js"] = "" }):sub(#root + 1)
+      H.contains(first_hit(top, dir) or "", dir, "below a folder on a share: found")
+      dir = share .. project({ ["sub/a.md"] = "" }):sub(#root + 1)
+      H.eq(first_hit(top, dir), nil, "a clean one")
+    else
+      print("n/a  this drive cannot be reached as a network share")
+    end
+    if vim.fn.has("win32") == 1 then
+      local config = require("language.spell.providers.project_config")
+      H.eq(config.above("//server/share/a"), "//server/share", "up to the share")
+      H.eq(config.above("//server/share"), nil, "and not to the server")
+    end
+
+    -- Too deep to look through.
     guard.MAX_DEPTH = 2
     refused({ ["a/b/c/d/e.md"] = "" }, "a/b/c", "nested too deeply")
     guard.MAX_DEPTH = 20

@@ -49,6 +49,27 @@ function M.say_unused(tool, dir, file)
   )
 end
 
+---The path of `name` in `dir`. `vim.fs.joinpath` turns the two slashes of a network share into one, and that is a
+---path on this machine.
+---@param dir string
+---@param name string
+---@return string
+function M.join(dir, name)
+  return dir:gsub("/$", "") .. "/" .. name
+end
+
+---The folder above `dir`, or nil at the root: of a drive, or of a network share (above it there is only a server, and
+---every look at one of those waits for the network).
+---@param dir string
+---@return string|nil
+function M.above(dir)
+  if fn.has("win32") == 1 and dir:find("^[/\\][/\\][^/\\]+[/\\][^/\\]+[/\\]?$") then
+    return nil
+  end
+  local up = vim.fs.dirname(dir)
+  return up ~= dir and up or nil
+end
+
 ---The file names cspell looks for in a folder, in its order: the ones it only reads, then the ones it runs.
 local CSPELL_DATA, CSPELL_CODE = {}, {}
 for _, name in ipairs({ ".cspell", "cspell", ".cSpell", "cSpell" }) do
@@ -104,12 +125,14 @@ local cspell_seen = {}
 function M.cspell_config(dir)
   if cspell_seen[dir] == nil then
     cspell_seen[dir] = false
-    for _, at in ipairs({ dir, unpack(vim.iter(vim.fs.parents(dir)):totable()) }) do
+    local at = dir ---@type string|nil
+    while at do
       local file = cspell_file(at)
       if file then
         cspell_seen[dir] = { at, file }
         break
       end
+      at = M.above(at)
     end
   end
   local hit = cspell_seen[dir]
