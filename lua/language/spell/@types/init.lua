@@ -43,5 +43,6 @@
 ---@field prev_spelllang  string
 ---@field lang            string
 ---@field win?            integer window the session set 'spell' in (restore target)
+---@field range?          { s: integer, e: integer } the lines of a selection session (1-based, inclusive); it follows edits
 
 return {}
