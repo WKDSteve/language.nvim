@@ -298,7 +298,8 @@ function M.setup()
   -- A PowerPoint / Word file into a translated copy next to it (the original is never written).
   composer.verb("TranslateOffice", {
     quotes = true, -- a file name with blanks: :TranslateOffice "my deck.pptx" de
-    desc = "Translate a .pptx / .docx into a copy name.<lang>.ext next to it  <file> <lang>",
+    desc = "Translate a .pptx / .docx into a copy name.<lang>.ext next to it  <file> <lang>  (! = replace a copy unasked)",
+    bang = true,
     routes = {
       {
         path = {},
@@ -309,24 +310,32 @@ function M.setup()
         desc = "Translate an Office file",
         run = function(ctx)
           local file = vim.fs.normalize(ctx.args.file)
-          local prog = require("lib.nvim.progress").create({ title = "[language]" })
-          prog:update({ text = "translating " .. vim.fn.fnamemodify(file, ":t") })
+          local text = "translating " .. vim.fn.fnamemodify(file, ":t")
+          local prog ---@type table|nil  nothing runs before a question is answered
+          local ended = false
           require("language.translate.office").translate_file(file, ctx.args.lang, {
+            force = ctx.bang,
             on_progress = function(done, total)
-              prog:update({
-                text = "translating " .. vim.fn.fnamemodify(file, ":t"),
-                current = done,
-                total = total,
-              })
+              if prog then
+                prog:update({ text = text, current = done, total = total })
+              end
             end,
           }, function(ok, res)
-            if ok then
-              prog:finish("written " .. res)
-            else
-              prog:finish("failed")
+            ended = true
+            local cancelled = res == "cancelled"
+            if prog then
+              prog:finish(ok and "written " .. res or cancelled and res or "failed")
+            elseif ok or cancelled then
+              notify.info(ok and "written " .. res or res)
+            end
+            if not ok and not cancelled then
               notify.error(res)
             end
           end)
+          if not ended then
+            prog = require("lib.nvim.progress").create({ title = "[language]" })
+            prog:update({ text = text })
+          end
         end,
       },
     },

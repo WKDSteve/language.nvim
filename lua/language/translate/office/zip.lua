@@ -259,7 +259,7 @@ end
 ---gone.
 ---@param dir string
 ---@param out string
----@param opts { tool?: string, timeout_ms?: integer }
+---@param opts { tool?: string, timeout_ms?: integer, keep_existing?: boolean }  -- keep_existing: fail if `out` exists
 ---@param cb fun(ok: boolean, err?: string)
 ---@return { cancel: fun() }|nil job  -- nil when the call was answered at once
 function M.pack(dir, out, opts, cb)
@@ -276,6 +276,10 @@ function M.pack(dir, out, opts, cb)
       if not ok then
         os.remove(part)
         return cb(false, "packing failed: " .. vim.trim(e))
+      end
+      if opts.keep_existing and vim.uv.fs_stat(out) then
+        os.remove(part)
+        return cb(false, "not overwritten, the file appeared during the translation: " .. out)
       end
       local moved, why = vim.uv.fs_rename(part, out)
       if not moved then

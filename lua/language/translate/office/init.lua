@@ -4,7 +4,8 @@
 --- `translate_file(path, target, opts, cb)` unpacks the file (a ZIP archive, after `office.zip` looked at it),
 --- takes the text paragraphs of the slides, notes, document, headers, footers and footnotes (`office.xml`),
 --- translates them with the configured translate engine in batches, puts them back and packs
---- `name.<target>.<ext>` next to the original. The original is never written. Nothing of the file is run, and
+--- `name.<target>.<ext>` next to the original. The original is never written; a copy that exists is replaced only
+--- after a question or with `opts.force`. Nothing of the file is run, and
 --- the text goes to the engine only through `provider.translate`, i.e. with the engine's own notice.
 
 local xml = require("language.translate.office.xml")
@@ -138,6 +139,7 @@ end
 
 ---@class LanguageOfficeOpts
 ---@field out? string                -- where the copy goes (default: name.<target>.<ext>)
+---@field force? boolean             -- replace an existing copy without a question
 ---@field provider? LanguageTranslateProvider  -- default: the configured engine
 ---@field cfg? table                 -- translate config (default: the plugin's)
 ---@field limits? table              -- { max_entries, max_bytes } of the archive
@@ -214,6 +216,26 @@ function M.translate_file(path, target, opts, cb)
     return handle
   end
 
+  -- Fixed here: the working directory may be another one when the copy is packed.
+  local out_abs = vim.fn.fnamemodify(out, ":p")
+  local agreed = opts.force or false
+  if not agreed and vim.uv.fs_stat(out_abs) then
+    if #vim.api.nvim_list_uis() == 0 then
+      fail(
+        ("%s exists and was not overwritten (to overwrite: :TranslateOffice!, Lua: force = true)"):format(
+          out
+        )
+      )
+      return handle
+    end
+    local question = ("%s exists already.\nOverwrite?"):format(out)
+    if vim.fn.confirm(question, "&Yes\n&No", 2) ~= 1 then
+      fail("cancelled")
+      return handle
+    end
+    agreed = true
+  end
+
   tmp = vim.fn.tempname()
   vim.fn.mkdir(tmp, "p")
   local tools = opts.tools or {}
@@ -264,8 +286,8 @@ function M.translate_file(path, target, opts, cb)
         end
         local packing = zip.pack(
           tmp,
-          vim.fn.fnamemodify(out, ":p"),
-          { tool = tools.pack },
+          out_abs,
+          { tool = tools.pack, keep_existing = not agreed },
           function(pok, perr)
             if finished then
               return

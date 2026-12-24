@@ -198,8 +198,8 @@ return function(H)
     -- :TranslateOffice <file> <lang> --------------------------------------------
     local office_calls = {}
     package.loaded["language.translate.office"] = {
-      translate_file = function(file, lang, _, cb)
-        office_calls[#office_calls + 1] = { file = file, lang = lang }
+      translate_file = function(file, lang, opts, cb)
+        office_calls[#office_calls + 1] = { file = file, lang = lang, force = opts.force }
         cb(true, file .. ".out")
       end,
     }
@@ -210,6 +210,9 @@ return function(H)
     vim.cmd('TranslateOffice "my deck.pptx" fr')
     H.eq(office_calls[2].file, "my deck.pptx", "a quoted file name keeps its blank")
     H.eq(office_calls[2].lang, "fr", "and the language after it is still the language")
+    H.eq(office_calls[2].force, false, "an existing copy is not replaced unasked")
+    vim.cmd("TranslateOffice! deck.pptx de")
+    H.eq(office_calls[3].force, true, "with ! it is")
     package.loaded["language.translate.office"] = nil
 
     package.loaded["language.spell"] = nil
