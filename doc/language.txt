@@ -115,11 +115,14 @@ defaulting to the whole-buffer scope.
         :Translate FR --output=buffer " open the translation in a new buffer
 <
                                                              *:TranslateOffice*
-:TranslateOffice <file> <lang>
+:TranslateOffice[!] <file> <lang>
     Translate a PowerPoint (.pptx) or Word (.docx) file into the copy
-    <name>.<lang>.<ext> next to it; the original is never written. Text runs
-    of a paragraph are translated as one sentence, formatting stays. Needs
-    unzip, bsdtar or 7z to unpack and zip, bsdtar or 7z to pack.
+    <name>.<lang>.<ext> next to it; the original is never written. If
+    that copy exists, asks before the run whether to replace it; with [!]
+    (Lua: `force = true`) it is replaced unasked, without a UI the run is
+    refused. Text runs of a paragraph are translated as one sentence,
+    formatting stays. Needs unzip, bsdtar or 7z to unpack and zip, bsdtar
+    or 7z to pack.
 
                                                              *:TranslateReplace*
 :[range]TranslateReplace[!] <lang> [--nocode] [scope]

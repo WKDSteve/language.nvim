@@ -741,11 +741,12 @@ animations, masters, fields and numbering stay as they are.
   cannot do ZIP and is skipped) or `7z` unpacks it into a temporary folder, `zip`, `bsdtar` or `7z` packs the
   copy. No tool, no translation, with a message saying so. Nothing of the file is run, macros included. The limits
   go by the sizes the archive declares. The copy is written beside its name first and moved into place when it is
-  complete, so a failure or a cancel leaves no half archive; a copy of an earlier run under the same name is
-  replaced by the new one. A file name with blanks is written in quotes: `:TranslateOffice "my deck.pptx" de`.
+  complete, so a failure or a cancel leaves no half archive. A copy of an earlier run under the same name is
+  replaced only after a question, asked before the run; `:TranslateOffice!` and `opts.force = true` replace it
+  unasked, without a UI (headless) the run is refused instead. A file name with blanks is written in quotes: `:TranslateOffice "my deck.pptx" de`.
 - **Lua:** `require("language.translate.office").translate_file(path, lang, opts, cb)`;
-  `cb(ok, path_of_copy_or_reason)`, `opts.out`, `opts.on_progress(done, total)`.
+  `cb(ok, path_of_copy_or_reason)`, `opts.out`, `opts.force`, `opts.on_progress(done, total)`.
 - **Not yet:** `.xlsx`, `.odt`, text in charts and SmartArt, comments; a preview in mdview.nvim.
 
 - **Module:** `translate/office/{init,xml,zip}.lua`
-- **Usercmd:** `:TranslateOffice <file> <lang>`
+- **Usercmd:** `:TranslateOffice[!] <file> <lang>`
