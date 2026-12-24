@@ -61,6 +61,54 @@ function M.replace_at(issue, word)
   return true, nil
 end
 
+---@internal
+---Is the character part of a word? ASCII as `%w` says; of the others the letters (class 2 of `charclass()`: `ß`,
+---`Ü`, `é`), not the quotes, dashes and blanks above 0x7F.
+---@param char string|nil
+---@return boolean
+local function is_word_char(char)
+  if not char or char == "" then
+    return false
+  end
+  if #char == 1 then
+    return char:match("%w") ~= nil
+  end
+  return vim.fn.charclass(char) == 2
+end
+
+local FIRST_CHAR = "^[%z\1-\127\194-\244][\128-\191]*"
+local LAST_CHAR = "[%z\1-\127\194-\244][\128-\191]*$"
+
+---@internal
+---Replace the whole-word occurrences of `from` in one line. Not with `%f[%w]`: a frontier takes every byte of an
+---umlaut for the end of a word, so it found `Gr` inside `Größe` and never found `Übung`.
+---@param line string
+---@param from string
+---@param word string
+---@return string line, integer count
+local function replace_words(line, from, word)
+  local starts, ends = is_word_char(from:match(FIRST_CHAR)), is_word_char(from:match(LAST_CHAR))
+  local out, count, kept, init = {}, 0, 1, 1
+  while true do
+    local s, e = line:find(from, init, true)
+    if not s then
+      break
+    end
+    -- the few bytes next to the match are enough for one character
+    local before = line:sub(math.max(1, s - 4), s - 1):match(LAST_CHAR)
+    local after = line:sub(e + 1, e + 4):match(FIRST_CHAR)
+    if (starts and is_word_char(before)) or (ends and is_word_char(after)) then
+      init = s + 1
+    else
+      out[#out + 1] = line:sub(kept, s - 1)
+      out[#out + 1] = word
+      count, kept, init = count + 1, e + 1, e + 1
+    end
+  end
+  out[#out + 1] = line:sub(kept)
+  return table.concat(out), count
+end
+
 ---Replace every whole-word occurrence of `issue.word` with `word` in `bufnr`.
 ---@param bufnr integer
 ---@param from string
@@ -75,10 +123,9 @@ function M.replace_all_in_buffer(bufnr, from, word)
   end
 
   local lines = api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local pat = "%f[%w]" .. vim.pesc(from) .. "%f[%W]"
   local count = 0
   for i = 1, #lines do
-    local new, n = lines[i]:gsub(pat, (word:gsub("%%", "%%%%")))
+    local new, n = replace_words(lines[i], from, word)
     if n > 0 then
       lines[i] = new
       count = count + n
