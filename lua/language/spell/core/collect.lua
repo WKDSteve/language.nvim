@@ -39,12 +39,13 @@ end
 
 ---@internal
 ---@param scope LanguageScope
+---@param owner string|nil
 ---@return string
-local function cancel_key_for(scope)
+local function cancel_key_for(scope, owner)
   if scope.kind == "cwd" or scope.kind == "path" then
     return "wide:" .. (scope.path or "cwd")
   end
-  return "buf:" .. tostring(scope.bufnr or 0)
+  return "buf:" .. tostring(scope.bufnr or 0) .. ":" .. (owner or "")
 end
 
 ---External CLI providers (async), keyed by config name. Each exposes
@@ -219,9 +220,11 @@ end
 ---@param scope LanguageScope
 ---@param cfg LanguageSpellCfg
 ---@param cb fun(issues: LanguageSpellIssue[])
+---@param owner? string  who asks: a scan supersedes the earlier one of the same owner only (the live scan must not
+---                      take away the scan the review panel waits for)
 ---@return Language.Job|nil
-function M.gather(scope, cfg, cb)
-  local key = cancel_key_for(scope)
+function M.gather(scope, cfg, cb, owner)
+  local key = cancel_key_for(scope, owner)
   -- A new scan for the same target supersedes any in-flight one.
   cancel_key(key)
 
