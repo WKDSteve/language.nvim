@@ -20,6 +20,9 @@ local M = {}
 ---@type Language.TranslateHistoryEntry[]|nil  -- newest first
 local ring = nil
 
+---The last write failed: the ring holds entries that the file has not.
+local unsaved = false
+
 ---@internal
 ---@return LanguageTranslateCfg
 local function cfg()
@@ -100,7 +103,24 @@ local function save(entries)
   if not (h.persist and h.file and h.file ~= "") then
     return
   end
-  json.write(h.file, entries)
+  unsaved = not json.write(h.file, entries)
+end
+
+---@internal
+---The ring to add an entry to. The whole file is written again, so it is read first: another Neovim may have added
+---its own entries (or cleared the list) since this one loaded it.
+---@return Language.TranslateHistoryEntry[]
+local function current()
+  local r = ensure_loaded()
+  local h = hcfg()
+  if h.persist and h.file and not unsaved and vim.fn.filereadable(h.file) == 1 then
+    local decoded = json.read(h.file)
+    if type(decoded) == "table" then
+      r = usable(decoded)
+      ring = r
+    end
+  end
+  return r
 end
 
 ---Record a successful translation (newest first, capped, deduped by input+target).
@@ -116,7 +136,7 @@ function M.record(entry)
   end
   entry.time = entry.time or os.time()
 
-  local r = ensure_loaded()
+  local r = current()
   -- Drop an existing identical (input,target) so it moves to the front.
   local key = table.concat(entry.input or {}, "\n") .. "\0" .. tostring(entry.target)
   for i = #r, 1, -1 do
