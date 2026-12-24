@@ -31,6 +31,9 @@ local GERMAN = {
   brown = "braune",
   fox = "Fuchs",
   jumps = "springt",
+  over = "über",
+  green = "grüne",
+  table = "Tisch",
 }
 local MISSPELLED = { recieve = { "receive" }, teh = { "the" } }
 
