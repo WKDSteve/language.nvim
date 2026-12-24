@@ -17,21 +17,21 @@ function M.translatable_ranges(bufnr, start_line, end_line)
     return {}
   end
 
-  local lines = vim.api.nvim_buf_get_lines(bufnr, start_line - 1, end_line, false)
+  -- From the top of the buffer: a selection may start inside a fence, whose closing line would then open one.
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, end_line, false)
   ---@type { s: integer, e: integer }[]
   local ranges = {}
   local in_fence = false
   local cur_s, cur_e = nil, nil
 
   local function flush(last)
-    if cur_s and last >= cur_s then
-      ranges[#ranges + 1] = { s = cur_s, e = last }
+    if cur_s and last >= math.max(cur_s, start_line) then
+      ranges[#ranges + 1] = { s = math.max(cur_s, start_line), e = last }
     end
     cur_s, cur_e = nil, nil
   end
 
-  for i, line in ipairs(lines) do
-    local lnum = start_line + i - 1
+  for lnum, line in ipairs(lines) do
     if line:match("^%s*```") then
       in_fence = not in_fence
       flush(lnum - 1)
