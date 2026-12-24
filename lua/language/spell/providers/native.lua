@@ -302,7 +302,15 @@ local function collect_buf_range(bufnr, s, e, out, cfg)
   local lines = api.nvim_buf_get_lines(bufnr, s - 1, e, false)
   local spellable = region_predicate(bufnr, cfg)
   local all = (s > 1 or e < total) and api.nvim_buf_get_lines(bufnr, 0, -1, false) or nil
-  scan_lines(lines, s, bufnr, api.nvim_buf_get_name(bufnr), out, cfg, spellable, all)
+  local function scan()
+    scan_lines(lines, s, bufnr, api.nvim_buf_get_name(bufnr), out, cfg, spellable, all)
+  end
+  -- `vim.spell.check` goes by 'spelllang' (and 'spellfile', 'spelloptions') of the current buffer.
+  if bufnr == api.nvim_get_current_buf() then
+    scan()
+  else
+    api.nvim_buf_call(bufnr, scan)
+  end
 end
 
 ---@internal
