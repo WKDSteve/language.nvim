@@ -22,6 +22,7 @@
 ---@field rule        string|nil         -- rule id (harper/ltex → "disable rule")
 ---@field suggestions string[]|nil       -- lazy: filled on demand
 ---@field occurrences integer|nil        -- count of identical errors in scope (dedupe)
+---@field lost        boolean|nil        -- the word was changed or deleted while a menu was open (`actions.hold`)
 
 -- #####################################################################
 -- Provider interface
