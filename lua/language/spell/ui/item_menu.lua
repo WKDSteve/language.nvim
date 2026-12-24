@@ -39,6 +39,21 @@ local function pick_suggestion(issue, title, apply)
   })
 end
 
+---@internal
+---Replace every whole word like the issue's in its buffer. A word that stands nowhere on its own (a subword of
+---`getUserNmae`, which is what a split identifier reports) is replaced where the issue is.
+---@param issue LanguageSpellIssue
+---@param word string
+---@return boolean ok, integer|string count_or_err
+local function replace_all(issue, word)
+  local ok, count = actions.replace_all_in_buffer(issue.bufnr, issue.word, word)
+  if ok and count == 0 then
+    local done, err = actions.replace_at(issue, word)
+    return done, done and 1 or err or "not replaced"
+  end
+  return ok, count
+end
+
 ---Jump the current window to an issue's location. Public so the review panel
 ---(`spell/ui/panel.lua`) can offer the same jump as a direct key, without
 ---going through the action menu.
@@ -166,10 +181,10 @@ function M._items(issue, on_done)
           -- With dictionary.replace_all, a chosen suggestion is applied to every
           -- occurrence of the word in the buffer (spellrepall-style); otherwise
           -- only the exact occurrence under the issue is replaced.
-          local replace_all = require("language.config").get().spell.dictionary.replace_all
+          local everywhere = require("language.config").get().spell.dictionary.replace_all
           pick_suggestion(issue, "Replace '" .. issue.word .. "'", function(word)
-            if replace_all and issue.bufnr then
-              local ok, count = actions.replace_all_in_buffer(issue.bufnr, issue.word, word)
+            if everywhere and issue.bufnr then
+              local ok, count = replace_all(issue, word)
               if ok then
                 notify.info(("Replaced %d occurrence(s) with '%s'"):format(count, word))
                 on_done()
@@ -193,7 +208,7 @@ function M._items(issue, on_done)
         label = "Replace all in buffer…",
         action = function()
           pick_suggestion(issue, "Replace all '" .. issue.word .. "'", function(word)
-            local ok, count = actions.replace_all_in_buffer(issue.bufnr, issue.word, word)
+            local ok, count = replace_all(issue, word)
             if ok then
               notify.info(("Replaced %d occurrence(s) with '%s'"):format(count, word))
               on_done()
