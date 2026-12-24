@@ -11,6 +11,7 @@ is the short version of all of it.
 | [installation.md](installation.md) | A spec per plugin manager and how to check that it took |
 | [quickstart.md](quickstart.md) | The first thing to run after installing |
 | [what-you-get.md](what-you-get.md) | The full command/key surface at a glance |
+| [GLOSSARY.md](GLOSSARY.md) | The words this repository uses |
 | [configuration.md](configuration.md) | Every option `setup()` takes, over the defaults in `lua/language/config/DEFAULTS.lua` |
 | [health.md](health.md) | The ten `:checkhealth language` sections, and which findings are actually problems |
 

@@ -77,6 +77,7 @@ question each page answers.
 - [What you get with the defaults](docs/what-you-get.md) — the full command/key surface at a glance.
 - [All options](docs/configuration.md) — every `setup()` option over the defaults in `lua/language/config/DEFAULTS.lua`.
 - [Usage](docs/usage.md) — the command reference: scopes, flags, and how to end each thing again.
+- [Glossary](docs/GLOSSARY.md) — the words this repository uses.
 - [Bindings](docs/BINDINGS.md) — every keymap, user command and autocmd, all of them opt-in and carrying a `desc`.
 
 ### The Rest
