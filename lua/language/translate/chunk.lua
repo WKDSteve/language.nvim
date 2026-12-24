@@ -335,6 +335,22 @@ local function text_span(lines, first, last)
   return lo, hi
 end
 
+-- What is sent always carries text: an answer without any (an empty list, `[[],null,"en"]`, a page the parse made
+-- nothing of) is a failure, not a translation that empties the text it stands for.
+local EMPTY_ANSWER = "the engine returned an empty translation"
+
+---@internal
+---@param result any[]
+---@return boolean
+local function has_text(result)
+  for _, text in ipairs(result) do
+    if type(text) == "string" and not text:match(BLANK) then
+      return true
+    end
+  end
+  return false
+end
+
 local run_seq = 0
 
 ---A fresh id for one translation run. Engines that budget per run (the `ai` engine's bulk
@@ -491,9 +507,16 @@ function M.wrap(provider)
             end
           end
           if b.tail then
+            if #joined == 0 then
+              fail(n, EMPTY_ANSWER)
+              return
+            end
             out[#out + 1] = table.concat(joined, " ")
             joined = {}
           end
+        elseif not has_text(result) then
+          fail(n, EMPTY_ANSWER)
+          return
         else
           -- A parse of `out .. "\n"` (the documented custom `vim.split(out, "\n")`)
           -- hands back one trailing "" more than lines went in.
