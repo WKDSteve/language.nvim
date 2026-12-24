@@ -28,7 +28,7 @@ function M.parse_datamuse(body, max)
   end
   local out = {}
   for i = 1, #decoded do
-    local w = decoded[i] and decoded[i].word
+    local w = type(decoded[i]) == "table" and decoded[i].word
     if type(w) == "string" and w ~= "" then
       out[#out + 1] = w
       if #out >= max then
