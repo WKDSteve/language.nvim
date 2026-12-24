@@ -127,7 +127,9 @@ current result out without applying anything to the buffer.
 
 Opt-in `spell.guard.block_write_on_error = true` aborts `:w` while
 spelling errors remain on a matching filetype — a real forcing function
-for finishing docs, not just checking them later. When it fires on a
+for finishing docs, not just checking them later. The same goes for `:wq`,
+`:x`, `:wall` and `:silent! w`: the buffer stays modified and Neovim stays
+open. When it fires on a
 false positive (a name, a term not in the dictionary yet), `:noautocmd w`
 is the escape hatch — faster than turning the guard off, disabling the
 session, or adding a directive you don't actually want long-term.

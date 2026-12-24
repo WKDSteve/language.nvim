@@ -7,6 +7,7 @@
 --- on-demand panel/session — it keeps inline diagnostics fresh for configured
 --- filetypes as you edit (see `language.spell.live`).
 local autocmd = require("lib.nvim.bindings.autocmd")
+local notify = require("lib.nvim.notify").create("[language]")
 
 local M = {}
 
@@ -86,32 +87,50 @@ function M.setup(cfg)
       return false
     end
 
-    -- `raw = true`: this callback calls error() to abort the write, relying on
-    -- Neovim's native "an erroring BufWritePre callback cancels the write"
-    -- behavior. lib.nvim.bindings.autocmd.create pcalls callbacks by default
-    -- and only notifies on error, which would swallow that abort signal --
-    -- `raw` skips the wrapper while still recording the autocmd, so the guard
-    -- appears in the generated bindings table like every other one.
-    autocmd.create("BufWritePre", function(ev)
-      if not ft_matches(ev.buf) then
-        return
-      end
-      local scope = { kind = "buffer", bufnr = ev.buf }
+    ---@param bufnr integer
+    ---@return integer  spelling issues that are not on the ignore list
+    local function count_issues(bufnr)
+      local scope = { kind = "buffer", bufnr = bufnr }
       local sp = require("language.config").get().spell
       local issues = require("language.spell.providers.native").scan_scope(scope, sp)
-      issues = require("language.spell.core.ignore").filter(issues)
-      if #issues > 0 then
-        error(
-          ("[language] %d spelling issue(s) — write aborted (:noautocmd w to bypass)"):format(
-            #issues
-          ),
-          0
+      return #require("language.spell.core.ignore").filter(issues)
+    end
+
+    -- Only marks the buffer, the command below stops the write: Neovim writes the file all the same when a Lua
+    -- callback raises an error, unless the write itself runs inside a `pcall`.
+    autocmd.create("BufWritePre", function(ev)
+      vim.b[ev.buf].language_write_refused = nil
+      -- Own `pcall`: the wrapper reports with an error, and that would stop a `:write` out of Lua code.
+      local ok, count = pcall(function()
+        return ft_matches(ev.buf) and count_issues(ev.buf) or 0
+      end)
+      local message
+      if not ok then
+        message = ("spell check failed, saved without it: %s"):format(tostring(count))
+      elseif count > 0 then
+        vim.b[ev.buf].language_write_refused = true
+        message = ("%s not saved: %d spelling issue(s) (:noautocmd w saves all the same)"):format(
+          vim.fn.fnamemodify(vim.api.nvim_buf_get_name(ev.buf), ":t"),
+          count
         )
+      end
+      if message then
+        -- After the command: `:silent! w` would swallow it.
+        vim.schedule(function()
+          notify.warn(message)
+        end)
       end
     end, {
       group = group,
-      raw = true,
       desc = "[language] block write on spelling errors",
+    })
+    -- `interrupt()` and not `:throw`, which `:silent! w` drops. Not through the wrapper, which takes Lua callbacks
+    -- only (and an interrupt in one of those stops nothing); the entry above stands for both in the bindings list.
+    vim.api.nvim_create_autocmd("BufWritePre", {
+      group = group,
+      command = "if exists('b:language_write_refused')"
+        .. " | unlet b:language_write_refused | call interrupt() | endif",
+      desc = "[language] stop the write the spell check refused",
     })
   end
 end
