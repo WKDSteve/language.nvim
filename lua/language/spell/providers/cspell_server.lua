@@ -281,7 +281,10 @@ end
 ---@param cb fun(issues: LanguageSpellIssue[])
 ---@return Language.Job
 function M.check(scope, cfg, cb)
-  local handle = { cancelled = false, cancel = function() end }
+  local handle = { cancelled = false }
+  function handle.cancel()
+    handle.cancelled = true
+  end
 
   ensure_started(cfg, function(ok)
     if handle.cancelled then
@@ -299,10 +302,6 @@ function M.check(scope, cfg, cb)
     state.next_id = state.next_id + 1
     local id = state.next_id
 
-    handle.cancel = function()
-      state.pending[id] = nil
-    end
-
     local timer = vim.uv.new_timer()
 
     ---@internal
@@ -312,7 +311,14 @@ function M.check(scope, cfg, cb)
         pcall(function()
           timer:close()
         end)
+        timer = nil
       end
+    end
+
+    handle.cancel = function()
+      handle.cancelled = true
+      state.pending[id] = nil
+      close_timer()
     end
 
     state.pending[id] = function(raw_issues)
