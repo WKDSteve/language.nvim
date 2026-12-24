@@ -42,6 +42,53 @@ local function cancel_active()
   active = {}
 end
 
+---@internal
+---Hold a span while the engine works. It moves along with edits around it; the returned function lets go of it and
+---says where it is by now, or nil when it was changed or deleted, or the buffer was read again.
+---@param bufnr integer
+---@param from integer[]  { row, column }, 0-based
+---@param to integer[]    exclusive
+---@return fun(): integer[]|nil release  { row, column, end row, end column }
+local function hold_span(bufnr, from, to)
+  local release = require("lib.nvim.buffer.hold")(bufnr, from, to)
+  -- a run that is superseded lets go, too
+  active[#active + 1] = { cancel = release }
+  return release
+end
+
+---@internal
+---The same for whole lines: text added to the first or the last one changes them.
+---@param bufnr integer
+---@param s integer  1-based inclusive
+---@param e integer  1-based inclusive
+---@return fun(): integer|nil, integer|nil release  the first and the last line
+local function hold_lines(bufnr, s, e)
+  local function length(lnum)
+    return #(api.nvim_buf_get_lines(bufnr, lnum - 1, lnum, false)[1] or "")
+  end
+  local release = hold_span(bufnr, { s - 1, 0 }, { e - 1, length(e) })
+  return function()
+    local at = release()
+    if not at or at[2] ~= 0 or at[4] ~= length(at[3] + 1) then
+      return nil, nil
+    end
+    return at[1] + 1, at[3] + 1
+  end
+end
+
+---@internal
+---A finished translation that has no place any more: kept in a buffer, and the user is told which.
+---@param bufnr integer  the buffer it was meant for
+---@param lines string[]
+---@return nil
+local function keep(bufnr, lines)
+  local why = api.nvim_buf_is_valid(bufnr) and "the text changed while translating"
+    or "the buffer no longer exists"
+  local buf = api.nvim_create_buf(true, false)
+  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  notify.warn(("Translation not written, %s; it is in :buffer %d"):format(why, buf))
+end
+
 ---Translate a precise character-wise region and (for replace) set the exact
 ---byte span. Coordinates are 0-based rows and byte columns, end-exclusive —
 ---the shape returned by `nvim_buf_get_text` / accepted by `nvim_buf_set_text`.
@@ -72,44 +119,34 @@ function M.run_region(target, opts)
 
   cancel_active()
   local mode = opts.output or c.default_output or "popup"
+  local release = (mode == "replace" or mode == "insert")
+    and hold_span(bufnr, { opts.sr, opts.sc }, { opts.er, opts.ec })
 
   local job = provider.translate(lines, target, nil, c, function(ok, result)
+    local at = release and release() or nil
     if not ok then
       notify.error(tostring(result))
       return
     end
     ---@cast result string[]
-    if mode == "replace" then
-      -- The span was captured before the request; the request is a network
-      -- round trip, so re-verify it still holds the translated text right
-      -- before writing -- same reasoning as spell/core/actions.lua's
-      -- `replace_at`, applied here to the translate domain.
-      if not api.nvim_buf_is_valid(bufnr) then
-        notify.warn("Translation discarded: the buffer no longer exists")
-        return
-      end
-      local ok_reget, current =
-        pcall(api.nvim_buf_get_text, bufnr, opts.sr, opts.sc, opts.er, opts.ec, {})
-      if not ok_reget then
-        notify.warn("Translation discarded: the target position is no longer valid")
-        return
-      end
-      if table.concat(current, "\n") ~= table.concat(lines, "\n") then
-        notify.warn("Translation discarded: the text changed while translating")
-        return
-      end
+    if release and not at then
+      keep(bufnr, result)
+      return
+    end
+    if at and mode == "replace" then
       local ok_set, set_err =
-        pcall(api.nvim_buf_set_text, bufnr, opts.sr, opts.sc, opts.er, opts.ec, result)
+        pcall(api.nvim_buf_set_text, bufnr, at[1], at[2], at[3], at[4], result)
       if not ok_set then
         notify.error("Could not write translation: " .. tostring(set_err))
         return
       end
     else
-      output.apply(
-        mode,
-        result,
-        { bufnr = bufnr, s = opts.sr + 1, e = opts.er + 1, target = target }
-      )
+      output.apply(mode, result, {
+        bufnr = bufnr,
+        s = (at and at[1] or opts.sr) + 1,
+        e = (at and at[3] or opts.er) + 1,
+        target = target,
+      })
     end
     require("language.translate.history").record({ input = lines, output = result, target = target })
   end)
@@ -137,37 +174,6 @@ local function scope_range(scope)
 end
 
 ---@internal
----A line range was captured before a network round trip; before writing next
----to it (or over it), check it still holds the text that was translated --
----the line-based counterpart of the check in `run_region`. Warns on mismatch.
----@param bufnr integer
----@param s integer            1-based inclusive
----@param e integer            1-based inclusive
----@param lines string[]       the lines read when the request was made
----@return boolean unchanged
-local function range_unchanged(bufnr, s, e, lines)
-  if not api.nvim_buf_is_valid(bufnr) then
-    notify.warn("Translation discarded: the buffer no longer exists")
-    return false
-  end
-  local ok, current = pcall(api.nvim_buf_get_lines, bufnr, s - 1, e, false)
-  local same = ok and #current == #lines
-  if same then
-    for i = 1, #lines do
-      if current[i] ~= lines[i] then
-        same = false
-        break
-      end
-    end
-  end
-  if not same then
-    notify.warn("Translation discarded: the text changed while translating")
-    return false
-  end
-  return true
-end
-
----@internal
 ---Translate a range and deliver via `mode`.
 ---@param provider LanguageTranslateProvider
 ---@param bufnr integer
@@ -179,18 +185,24 @@ end
 local function translate_range(provider, bufnr, s, e, target, mode)
   local lines = api.nvim_buf_get_lines(bufnr, s - 1, e, false)
   local dedented, indents = indent.strip(lines)
+  local release = (mode == "replace" or mode == "insert") and hold_lines(bufnr, s, e)
   local jobref
   jobref = provider.translate(dedented, target, nil, cfg(), function(ok, result)
+    local first, last = s, e ---@type integer|nil, integer|nil
+    if release then
+      first, last = release()
+    end
     if not ok then
       notify.error(tostring(result))
       return
     end
     ---@cast result string[]
     result = indent.restore(result, indents)
-    if (mode == "replace" or mode == "insert") and not range_unchanged(bufnr, s, e, lines) then
+    if not first or not last then
+      keep(bufnr, result)
       return
     end
-    output.apply(mode, result, { bufnr = bufnr, s = s, e = e, target = target })
+    output.apply(mode, result, { bufnr = bufnr, s = first, e = last, target = target })
     require("language.translate.history").record({ input = lines, output = result, target = target })
   end)
   if jobref then
@@ -213,7 +225,12 @@ local function translate_subtitle(provider, bufnr, s, e, target, mode, kind)
   local subtitle = require("language.translate.subtitle")
   local all = api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local lines = api.nvim_buf_get_lines(bufnr, s - 1, e, false)
+  local release = (mode == "replace" or mode == "insert") and hold_lines(bufnr, s, e)
   local jobref = subtitle.translate(provider, all, kind, target, cfg(), function(ok, result, info)
+    local first, last = s, e ---@type integer|nil, integer|nil
+    if release then
+      first, last = release()
+    end
     if not ok then
       notify.error(tostring(result))
       return
@@ -225,7 +242,8 @@ local function translate_subtitle(provider, bufnr, s, e, target, mode, kind)
       notify.info("no subtitle cue text in the range; nothing was translated")
       return
     end
-    if (mode == "replace" or mode == "insert") and not range_unchanged(bufnr, s, e, lines) then
+    if not first or not last then
+      keep(bufnr, result)
       return
     end
     if info and info.kept > 0 then
@@ -235,7 +253,7 @@ local function translate_subtitle(provider, bufnr, s, e, target, mode, kind)
         )
       )
     end
-    output.apply(mode, result, { bufnr = bufnr, s = s, e = e, target = target })
+    output.apply(mode, result, { bufnr = bufnr, s = first, e = last, target = target })
     require("language.translate.history").record({ input = lines, output = result, target = target })
   end, { s = s, e = e })
   if jobref then
@@ -265,13 +283,14 @@ local function translate_nocode(provider, bufnr, s, e, target)
   local results = {}
   ---@type table<integer, string[]>
   local indents = {}
-  ---@type table<integer, string[]>
-  local sources = {}
+  ---@type table<integer, fun(): integer|nil, integer|nil>
+  local releases = {}
+  local before = api.nvim_buf_get_lines(bufnr, s - 1, e, false)
 
   for idx = 1, #ranges do
     local r = ranges[idx]
     local lines = api.nvim_buf_get_lines(bufnr, r.s - 1, r.e, false)
-    sources[idx] = lines
+    releases[idx] = hold_lines(bufnr, r.s, r.e)
     local dedented
     dedented, indents[idx] = indent.strip(lines)
     local jobref
@@ -284,20 +303,34 @@ local function translate_nocode(provider, bufnr, s, e, target)
         notify.error(tostring(result))
       end
       if pending == 0 then
-        -- Every request failed (each already reported): nothing to write or discard.
+        ---@type table<integer, integer>, table<integer, integer>
+        local first, last = {}, {}
+        for i = 1, #ranges do
+          first[i], last[i] = releases[i]()
+        end
+        -- Every request failed (each already reported): nothing to write or keep.
         if next(results) == nil then
           return
         end
-        -- All or nothing: one drifted range also shifts the others, so verify
-        -- every range before the first write.
+        -- All or nothing: with one range changed, the user gets the whole translation in a buffer instead.
         for i = 1, #ranges do
-          if not range_unchanged(bufnr, ranges[i].s, ranges[i].e, sources[i]) then
+          if not first[i] then
+            for k = #ranges, 1, -1 do
+              if results[k] then
+                before = vim.list_extend(
+                  vim.list_extend(vim.list_slice(before, 1, ranges[k].s - s), results[k]),
+                  before,
+                  ranges[k].e - s + 2
+                )
+              end
+            end
+            keep(bufnr, before)
             return
           end
         end
         for i = #ranges, 1, -1 do
           if results[i] then
-            output.apply("replace", results[i], { bufnr = bufnr, s = ranges[i].s, e = ranges[i].e })
+            output.apply("replace", results[i], { bufnr = bufnr, s = first[i], e = last[i] })
           end
         end
       end
