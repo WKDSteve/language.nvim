@@ -28,7 +28,7 @@ return {
       note = "the word is replaced by the first synonym",
     },
     {
-      expect = [[_G.L.argv_has("curl", "rel_syn=quick")]],
+      expect = [[_G.L.calls("curl")[1].stdin:find("rel_syn=quick", 1, true) ~= nil]],
       note = "Datamuse was asked for synonyms of the word under the cursor",
     },
   },
