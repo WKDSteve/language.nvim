@@ -10,6 +10,7 @@
 
 require("language.translate.@types")
 
+local curl_error = require("language.translate.curl_error")
 local job = require("language.util.job")
 
 local M = {}
@@ -139,7 +140,7 @@ function M.translate(lines, target, source, cfg, cb)
     stdin = request_config(curl.config_quote, key, body),
     on_done = function(ok, out, err)
       if not ok then
-        cb(false, err ~= "" and err or "DeepL request failed")
+        cb(false, curl_error(err) or "DeepL request failed")
         return
       end
       local decoded_ok, decoded = pcall(vim.json.decode, out)
@@ -148,7 +149,7 @@ function M.translate(lines, target, source, cfg, cb)
         return
       end
       if decoded.message then
-        cb(false, "DeepL: " .. tostring(decoded.message))
+        cb(false, "DeepL: " .. (tostring(decoded.message):gsub(vim.pesc(key), "<key>")))
         return
       end
       local translations = decoded.translations

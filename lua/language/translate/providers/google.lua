@@ -15,6 +15,7 @@
 
 require("language.translate.@types")
 
+local curl_error = require("language.translate.curl_error")
 local job = require("language.util.job")
 
 local M = {}
@@ -136,7 +137,7 @@ function M.translate(lines, target, source, cfg, cb)
     stdin = text,
     on_done = function(ok, out, err)
       if not ok then
-        cb(false, err ~= "" and err or "translation request failed")
+        cb(false, curl_error(err) or "translation request failed")
         return
       end
       local body, status = split_status(out)
