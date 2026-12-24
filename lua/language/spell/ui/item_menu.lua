@@ -17,10 +17,10 @@ local native = require("language.spell.providers.native")
 local M = {}
 
 ---@internal
----Pick a suggestion for `issue`, then run `apply(chosen)`.
+---Pick a suggestion for `issue`, then run `apply(chosen, issue)`, the issue at its position by then.
 ---@param issue LanguageSpellIssue
 ---@param title string
----@param apply fun(word: string)
+---@param apply fun(word: string, issue: LanguageSpellIssue)
 ---@return nil
 local function pick_suggestion(issue, title, apply)
   local suggestions = issue.suggestions or native.suggest(issue)
@@ -28,14 +28,17 @@ local function pick_suggestion(issue, title, apply)
     notify.info(("No suggestions for '%s'"):format(issue.word))
     return
   end
+  local release = actions.hold(issue)
   kit.select({
     items = suggestions,
     title = title,
     on_select = function(item)
+      local now = release()
       if type(item) == "string" and item ~= "" then
-        apply(item)
+        apply(item, now)
       end
     end,
+    on_cancel = release,
   })
 end
 
@@ -182,9 +185,9 @@ function M._items(issue, on_done)
           -- occurrence of the word in the buffer (spellrepall-style); otherwise
           -- only the exact occurrence under the issue is replaced.
           local everywhere = require("language.config").get().spell.dictionary.replace_all
-          pick_suggestion(issue, "Replace '" .. issue.word .. "'", function(word)
+          pick_suggestion(issue, "Replace '" .. issue.word .. "'", function(word, now)
             if everywhere and issue.bufnr then
-              local ok, count = replace_all(issue, word)
+              local ok, count = replace_all(now, word)
               if ok then
                 notify.info(("Replaced %d occurrence(s) with '%s'"):format(count, word))
                 on_done()
@@ -192,7 +195,7 @@ function M._items(issue, on_done)
                 notify.error(tostring(count))
               end
             else
-              local ok, err = actions.replace_at(issue, word)
+              local ok, err = actions.replace_at(now, word)
               if ok then
                 notify.info(("Replaced with '%s'"):format(word))
                 on_done()
@@ -207,8 +210,8 @@ function M._items(issue, on_done)
         id = "replace_all",
         label = "Replace all in buffer…",
         action = function()
-          pick_suggestion(issue, "Replace all '" .. issue.word .. "'", function(word)
-            local ok, count = replace_all(issue, word)
+          pick_suggestion(issue, "Replace all '" .. issue.word .. "'", function(word, now)
+            local ok, count = replace_all(now, word)
             if ok then
               notify.info(("Replaced %d occurrence(s) with '%s'"):format(count, word))
               on_done()
@@ -240,7 +243,16 @@ end
 function M.open(issue, on_done)
   on_done = on_done or function() end
   local title = is_grammar(issue) and (issue.message or issue.word) or issue.word
-  kit.menu({ title = title, items = M._items(issue, on_done) })
+  local items = M._items(issue, on_done)
+  -- The menu, too, is open as long as it is: the action runs for the issue where it stands by then. (The menu does not
+  -- say when it is dismissed; what is held then stays in the buffer as invisible marks.)
+  local release = actions.hold(issue)
+  for i, item in ipairs(items) do
+    item.action = function()
+      M._items(release(), on_done)[i].action()
+    end
+  end
+  kit.menu({ title = title, items = items })
 end
 
 return M

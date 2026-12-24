@@ -228,12 +228,32 @@ function M._render(scope, cfg, issues)
     require("language.scope").label(scope)
   )
 
+  -- The issues are positions of this moment. When a buffer changed while the list was open, they may denote other
+  -- text: another, equal word would be replaced.
+  local ticks = {}
+  for _, issue in ipairs(issues) do
+    local b = issue.bufnr
+    if b and not ticks[b] and vim.api.nvim_buf_is_valid(b) then
+      ticks[b] = vim.api.nvim_buf_get_changedtick(b)
+    end
+  end
+
   local surf = kit.select({
     items = rows,
     title = title,
     on_select = function(_, idx)
       local issue = issues[idx]
       if not issue then
+        return
+      end
+      local tick = ticks[issue.bufnr]
+      if
+        tick
+        and vim.api.nvim_buf_is_valid(issue.bufnr)
+        and vim.api.nvim_buf_get_changedtick(issue.bufnr) ~= tick
+      then
+        notify.info("The text was changed while the list was open: scanned again")
+        M.open(scope, cfg)
         return
       end
       item_menu.open(issue, function()
