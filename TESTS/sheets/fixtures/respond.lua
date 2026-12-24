@@ -4,7 +4,7 @@
 -- (program, arguments, standard input, working directory) as one JSON line to <log> and prints what the real program
 -- would print for the sheet's text. Nothing here reaches the network.
 --
---   curl  translate.googleapis.com  the gtx answer for the text on stdin (a word list, word by word), then the status
+--   curl  translate.googleapis.com  the gtx answer for the form body on stdin (a word list, word by word), with headers
 --         api.datamuse.com          three synonyms
 --   npm   root -g                   the folder of the cspell-lib stand-in (fixtures/npm-global)
 --   typos --format json             one JSON line per known misspelling in the files below the working directory
@@ -46,7 +46,14 @@ end
 if program == "curl" then
   local url = args[#args] or ""
   if url:find("translate.googleapis.com", 1, true) then
-    io.write(vim.json.encode({ { { to_german(stdin), stdin } } }) .. "\n200")
+    -- the request body is `q=<url-encoded text>`; the answer comes with its headers (`-i`)
+    local text = (
+      stdin:gsub("^q=", ""):gsub("%%(%x%x)", function(h)
+        return string.char(tonumber(h, 16))
+      end)
+    )
+    io.write("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\r\n")
+    io.write(vim.json.encode({ { { to_german(text), text } } }))
   elseif url:find("api.datamuse.com", 1, true) then
     -- lib.nvim.net.curl.fetch_raw asks for the headers (`-i`) and reads the status from them.
     if vim.tbl_contains(args, "-i") then
