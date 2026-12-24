@@ -103,6 +103,8 @@ function M.setup(cfg, which_key)
     -- Operator: `<lhs>{motion}` translates the moved-over text.
     operator = {
       rhs = function()
+        -- A language key that was given up (`<Esc>` instead of a motion) must not decide for this run.
+        require("language.translate.motion").force_target(nil)
         return require("language.translate.motion").expr()
       end,
       desc = "Translate motion",
@@ -112,6 +114,7 @@ function M.setup(cfg, which_key)
     visual = {
       mode = "x",
       rhs = function()
+        require("language.translate.motion").force_target(nil)
         require("language.translate.motion").visual()
       end,
       desc = "Translate selection",

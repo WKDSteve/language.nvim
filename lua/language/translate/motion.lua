@@ -30,7 +30,7 @@ local forced_target = nil
 --- The operator mapping cannot take a count for this -- a count there belongs
 --- to the motion (`3<leader>tw` is three words, which is the point of an
 --- operator) -- so picking a language is a separate key rather than a prefix.
----@param lang string
+---@param lang string|nil  # nil takes an earlier force back
 ---@return nil
 function M.force_target(lang)
   forced_target = lang
