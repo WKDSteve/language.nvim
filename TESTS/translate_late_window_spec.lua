@@ -319,6 +319,57 @@ return function(H)
     package.loaded["ui.kit"] = real_kit
     H.ok(kit_ok, tostring(kit_err))
 
+    -- ---------------------------------------------------- files as buffers: the first one is shown
+    do
+      local dir = vim.fn.tempname()
+      vim.fn.mkdir(dir, "p")
+      vim.fn.writefile({ "same" }, dir .. "/note.md")
+      local function ask()
+        local buf = buffer(ORIGINAL)
+        ask_in(buf)
+        require("language.translate.files").run(
+          "FR",
+          { file = dir .. "/note.md", mode = "buffers" }
+        )
+        return buf
+      end
+      local function settle()
+        answer()
+        -- the next step, which ends the run, is scheduled
+        vim.wait(50, function()
+          return false
+        end, 5)
+      end
+
+      case(function()
+        ask()
+        leave()
+        settle()
+        undisturbed("files")
+        H.eq(text(api.nvim_win_get_buf(asked_win)), "SAME", "files: shown where it was asked for")
+      end)
+
+      case(function()
+        ask()
+        leave()
+        api.nvim_win_close(asked_win, true)
+        settle()
+        undisturbed("files, window closed")
+        local told = table.concat(notes, "\n")
+        local nr = tonumber(told:match(":buffer (%d+)"))
+        H.ok(nr ~= nil, "files: the user is told the buffer: " .. told)
+        ---@cast nr integer
+        H.eq(text(nr), "SAME", "files: which holds the translation")
+      end)
+
+      case(function()
+        ask()
+        settle()
+        H.eq(text(0), "SAME", "files: who stayed gets it, with the focus")
+      end)
+      vim.fn.delete(dir, "rf")
+    end
+
     -- a run that is superseded leaves no marks behind
     case(function(translate)
       local buf = buffer(ORIGINAL)
