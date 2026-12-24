@@ -63,7 +63,7 @@ function M.jump_to(issue)
   if issue.bufnr and api.nvim_buf_is_valid(issue.bufnr) then
     api.nvim_set_current_buf(issue.bufnr)
   elseif issue.path and issue.path ~= "" then
-    vim.cmd("edit " .. vim.fn.fnameescape(issue.path))
+    require("lib.nvim.buffer.open_literal")(issue.path)
   end
   pcall(api.nvim_win_set_cursor, 0, { issue.lnum, math.max(0, issue.col - 1) })
 end
