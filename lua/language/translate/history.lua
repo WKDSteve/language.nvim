@@ -127,7 +127,8 @@ function M.label(e)
   local inp = table.concat(e.input or {}, " "):gsub("%s+", " ")
   local out = table.concat(e.output or {}, " "):gsub("%s+", " ")
   local function clip(s, n)
-    return #s > n and (s:sub(1, n - 1) .. "…") or s
+    -- by character: a cut inside an umlaut leaves a broken byte in the list
+    return vim.fn.strchars(s) > n and (vim.fn.strcharpart(s, 0, n - 1) .. "…") or s
   end
   return ("[%s] %s → %s"):format(tostring(e.target), clip(inp, 40), clip(out, 40))
 end
