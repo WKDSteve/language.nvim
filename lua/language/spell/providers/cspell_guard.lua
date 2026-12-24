@@ -202,6 +202,7 @@ end
 ---@param seen table<string, true>
 ---@return string|nil
 function inspect(path, seen)
+  path = vim.fs.normalize(path)
   if CODE[ext(path)] then
     return RUNS
   end
@@ -213,10 +214,11 @@ function inspect(path, seen)
   if not DATA[ext(real)] then
     return UNCLEAR -- a link to something else
   end
-  if seen[real] then
+  -- By the path it is read under: the same file linked into another folder imports other files.
+  if seen[path] then
     return nil
   end
-  seen[real] = true
+  seen[path] = true
   local file = io.open(real, "rb")
   local text = file and file:read("*a")
   if file then
@@ -275,14 +277,31 @@ local function look_up(dir, seen)
   end
 end
 
+---@class Language.CspellGuardLinks  the real folders that were entered on the way to a folder
+---@field real string
+---@field up Language.CspellGuardLinks|nil
+
+---@param links Language.CspellGuardLinks|nil
+---@param real string
+---@return boolean
+local function entered(links, real)
+  while links do
+    if links.real == real then
+      return true
+    end
+    links = links.up
+  end
+  return false
+end
+
 ---Look at every folder below `dir`, links to folders included.
 ---@param dir string
 ---@param seen table<string, true>
 ---@return string|nil path, string|nil why
 local function look_down(dir, seen)
-  local todo, links, entries = { { dir, 0 } }, {}, 0
+  local todo, entries = { { dir, 0, { real = uv.fs_realpath(dir) or dir } } }, 0
   while #todo > 0 do
-    local at, depth = unpack(table.remove(todo))
+    local at, depth, links = unpack(table.remove(todo))
     local scan = uv.fs_scandir(at) -- nil: cspell cannot list the folder either
     while scan do
       local name, kind = uv.fs_scandir_next(scan)
@@ -291,13 +310,14 @@ local function look_down(dir, seen)
       end
       entries = entries + 1
       local path = vim.fs.joinpath(at, name)
+      local way = links
       if kind ~= "file" and kind ~= "directory" then
         local target = uv.fs_stat(path)
         kind = target and target.type or kind
         if kind == "directory" then
           local real = uv.fs_realpath(path) or path
-          kind = not links[real] and kind or "seen"
-          links[real] = true
+          kind = entered(links, real) and "loop" or kind
+          way = { real = real, up = links }
         end
       end
       if kind == "directory" then
@@ -305,9 +325,9 @@ local function look_down(dir, seen)
           if depth >= M.MAX_DEPTH then
             return path, "the folders are nested too deeply to look through"
           end
-          todo[#todo + 1] = { path, depth + 1 }
+          todo[#todo + 1] = { path, depth + 1, way }
         end
-      elseif kind ~= "seen" and is_config_name(name) then
+      elseif kind ~= "loop" and is_config_name(name) then
         local why = inspect(path, seen)
         if why then
           return path, why
