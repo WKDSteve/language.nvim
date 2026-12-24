@@ -28,7 +28,7 @@ return {
     },
     { expect = [[#_G.L.calls("curl") == 1]], note = "one request to the engine" },
     {
-      expect = [[_G.L.calls("curl")[1].stdin == "The quick brown fox"]],
+      expect = [[_G.L.calls("curl")[1].stdin == "q=The%20quick%20brown%20fox"]],
       note = "the text went on stdin, not on the command line",
     },
     {

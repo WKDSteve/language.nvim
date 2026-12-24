@@ -24,7 +24,7 @@ return {
       note = "the translated copy is written",
     },
     {
-      expect = [[_G.L.calls("curl")[1].stdin == "The quick brown fox"]],
+      expect = [[_G.L.calls("curl")[1].stdin == "q=The%20quick%20brown%20fox"]],
       note = "the paragraph of the document went to the engine",
     },
     {
