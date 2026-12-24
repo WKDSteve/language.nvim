@@ -88,6 +88,11 @@ of a project that has one says so. With the option they count, except
 `regex`. A scan never changes a file: if the configuration asks for that,
 codespell runs without it and it is reported.
 
+`cspell` is asked not to run a project's JavaScript/TypeScript configuration
+unless the option is set (`CSPELL_TRUST_LEVEL`), but the command line tool up
+to 10.7.0 does not know that request and runs such a configuration. The cspell
+sidecar below does not.
+
 - **Module:** `spell/providers/{typos,cspell,codespell,project_config,util}.lua`, `spell/core/collect.lua`
 - **Config:** `opts.spell.providers.cwd` (list of provider names), `opts.spell.providers.trust_project_config` (default `false`)
 
