@@ -244,6 +244,8 @@ local function ensure_started(cfg, cb)
       on_exit = function()
         state.ready = false
         state.jid = nil
+        -- Half a line of the ended process would swallow the ready line of the next one.
+        state.stdout_buf = ""
         if state.starting then
           -- Gone before its ready line (a node that is too old, a crash while loading): those who wait for the start
           -- are told, and it is not tried again on every scan.
