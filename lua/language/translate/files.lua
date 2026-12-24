@@ -253,8 +253,10 @@ end
 ---@param mode string
 ---@param on_done fun()|nil
 ---@param agreed table<string, true>|nil  suffix mode: the existing siblings that may be overwritten; nil: all
+---@param asked Language.Translate.Asked|nil  where the first translated buffer is shown; default the current window
 ---@return nil
-function M.process(provider, picked, target, mode, on_done, agreed)
+function M.process(provider, picked, target, mode, on_done, agreed, asked)
+  asked = asked or { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf() }
   local prog = require("lib.nvim.progress").create({ title = "[language]" })
   local c = cfg()
   local i = 0
@@ -329,7 +331,7 @@ function M.process(provider, picked, target, mode, on_done, agreed)
           done_count = done_count + 1
           if mode == "buffers" and buf and not first_buf_shown then
             -- Show the first translated buffer; the rest stay listed.
-            pcall(api.nvim_set_current_buf, buf)
+            require("language.translate.output").show(buf, "buffer", asked)
             first_buf_shown = true
           end
           require("language.translate.history").record({
@@ -431,10 +433,11 @@ end
 ---@param target string
 ---@param mode string
 ---@param force boolean|nil  overwrite without the question
+---@param asked Language.Translate.Asked
 ---@return nil
-local function start(provider, picked, target, mode, force)
+local function start(provider, picked, target, mode, force, asked)
   if force or mode == "buffers" then
-    M.process(provider, picked, target, mode)
+    M.process(provider, picked, target, mode, nil, nil, asked)
     return
   end
 
@@ -487,6 +490,7 @@ function M.run(target, opts)
     notify.warn("Please specify a target language, e.g. :Translate DE cwd")
     return
   end
+  local asked = { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf() }
   local c = cfg()
   local provider, err = require("language.translate.providers.registry").resolve(c)
   if not provider then
@@ -502,7 +506,7 @@ function M.run(target, opts)
     end
     local fmode = opts.mode or (c.files and c.files.output) or "suffix"
     local one = { { rel = fn.fnamemodify(abs, ":~:."), abs = abs } }
-    start(provider, one, target, fmode, opts.force)
+    start(provider, one, target, fmode, opts.force, asked)
     return
   end
 
@@ -535,7 +539,7 @@ function M.run(target, opts)
       if #picked == 0 then
         return
       end
-      start(provider, picked, target, mode, opts.force)
+      start(provider, picked, target, mode, opts.force, asked)
     end,
   })
 end
