@@ -185,9 +185,9 @@ holds).
     re-verified against its on-disk content immediately before it is
     overwritten; a file that changed during its (sequential, one-at-a-time)
     translation is skipped rather than overwritten, and the final summary
-    counts files actually written, not files picked. A file with unsaved
-    changes in an open buffer is left out as well, also with [!]/`force`,
-    and named at the end. If the directory walk
+    counts files actually written, not files picked. A file to be
+    written (`suffix`: the sibling) with unsaved changes in an open buffer
+    is left out as well, also with [!]/`force`, and named at the end. If the directory walk
     that gathers translatable files fails partway (permissions, a vanishing
     entry, …), the file list may be incomplete rather than "this directory
     has nothing to translate" going unremarked; a notify warning names the
