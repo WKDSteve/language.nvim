@@ -7,7 +7,8 @@
 --- output mode:
 ---   "suffix"  → sibling file  name.<TARGET>.ext  (default; asks before it
 ---               overwrites one that exists)
----   "replace" → overwrite the file in place (asks for confirmation first)
+---   "replace" → overwrite the file in place (asks for confirmation first;
+---               leaves out files with unsaved changes in a buffer)
 ---   "buffers" → open each translation in a scratch buffer (no disk write)
 ---
 --- Note: `--nocode` and per-range code-skipping apply to buffer/selection
@@ -173,6 +174,30 @@ local function write_lines(path, lines, format)
 end
 
 ---@internal
+---Whether an open buffer of exactly this file has unsaved changes. Not `bufnr(path)`: that takes the name as a
+---pattern and answers with the buffer of `a.md.bak` for `a.md`.
+---@param path string
+---@return boolean
+local function has_unsaved_buffer(path)
+  local function key(name)
+    name = vim.fs.normalize(name)
+    return fn.has("win32") == 1 and name:lower() or name
+  end
+  local want, real = key(path), vim.uv.fs_realpath(path)
+  for _, b in ipairs(api.nvim_list_bufs()) do
+    local bo = vim.bo[b]
+    if bo.modified and (bo.buftype == "" or bo.buftype == "acwrite") then
+      local name = api.nvim_buf_get_name(b)
+      -- the second comparison: the same file under another name (a link)
+      if name ~= "" and (key(name) == want or (real and vim.uv.fs_realpath(name) == real)) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+---@internal
 ---Deliver one file's translation according to `mode`.
 ---@param mode string
 ---@param abs string
@@ -234,17 +259,41 @@ function M.process(provider, picked, target, mode, on_done, agreed)
   local i = 0
   local done_count = 0
   local first_buf_shown = false
+  local unsaved = {} ---@type string[]  files left out because of unsaved changes
+
+  ---Leave the current file out if replacing it would clash with unsaved changes in a buffer.
+  ---@return boolean
+  local function left_out()
+    if mode ~= "replace" or not has_unsaved_buffer(picked[i].abs) then
+      return false
+    end
+    unsaved[#unsaved + 1] = picked[i].rel
+    return true
+  end
 
   local function step()
     i = i + 1
     if i > #picked then
       prog:finish(("translated %d/%d file(s) → %s"):format(done_count, #picked, target))
+      if #unsaved > 0 then
+        notify.warn(
+          ("%d file(s) not replaced, unsaved changes in an open buffer: %s"):format(
+            #unsaved,
+            table.concat(unsaved, ", ")
+          )
+        )
+      end
       if on_done then
         on_done()
       end
       return
     end
     prog:update({ text = "translating " .. picked[i].rel, current = i, total = #picked })
+
+    if left_out() then
+      vim.schedule(step)
+      return
+    end
 
     local ok, lines = pcall(fn.readfile, picked[i].abs)
     if not ok or type(lines) ~= "table" then
@@ -262,6 +311,11 @@ function M.process(provider, picked, target, mode, on_done, agreed)
       end
       settled = true
       if ok2 and type(result) == "table" then
+        -- Again right before the write: the buffer may have been edited while the engine worked.
+        if left_out() then
+          vim.schedule(step)
+          return
+        end
         local written, buf, derr = deliver(mode, picked[i].abs, lines, result, target, agreed)
         if derr then
           notify.error(("translate write failed: %s (%s)"):format(picked[i].rel, derr))
