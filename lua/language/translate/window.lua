@@ -21,6 +21,7 @@ local M = {}
 ---@field target string|nil
 ---@field refresh_debounce Lib.Debounce.Handle|nil
 ---@field job Language.Job|nil
+---@field message boolean|nil  # the output shows a message ("…", an error), not a translation
 
 ---@type Language.Translate.WinState
 local state = {}
@@ -70,11 +71,13 @@ end
 ---@internal
 ---Set the output window's lines (read-only buffer).
 ---@param lines string[]
+---@param message? boolean  # not a translation: not to be copied, recorded or translated back
 ---@return nil
-local function set_output(lines)
+local function set_output(lines, message)
   if not (state.output_buf and api.nvim_buf_is_valid(state.output_buf)) then
     return
   end
+  state.message = message
   api.nvim_set_option_value("modifiable", true, { buf = state.output_buf })
   api.nvim_buf_set_lines(state.output_buf, 0, -1, false, lines)
   api.nvim_set_option_value("modifiable", false, { buf = state.output_buf })
@@ -94,26 +97,26 @@ function M.refresh()
 
   local provider, err = require("language.translate.providers.registry").resolve(cfg())
   if not provider then
-    set_output({ "(" .. (err or "no engine") .. ")" })
+    set_output({ "(" .. (err or "no engine") .. ")" }, true)
     return
   end
 
   if state.job then
     pcall(state.job.cancel)
   end
-  set_output({ "…" })
+  set_output({ "…" }, true)
   local function on_result(ok, result, info)
     if not M.is_open() then
       return
     end
     if ok and info and info.sent == 0 then
       -- Subtitle input without any cue text: the source is not a translation.
-      set_output({ "(no subtitle cue text to translate)" })
+      set_output({ "(no subtitle cue text to translate)" }, true)
     elseif ok then
       ---@cast result string[]
       set_output(result)
     else
-      set_output({ "(error: " .. tostring(result) .. ")" })
+      set_output(vim.split("(error: " .. tostring(result) .. ")", "\n", { plain = true }), true)
     end
   end
   -- Subtitle text (SRT/WebVTT) in the input: only the cue text goes out.
@@ -177,7 +180,7 @@ function M.reverse()
     return
   end
   local out = api.nvim_buf_get_lines(state.output_buf, 0, -1, false)
-  if #out == 0 or (#out == 1 and (out[1] == "" or out[1] == "…")) then
+  if state.message or #out == 0 or (#out == 1 and out[1] == "") then
     return
   end
   api.nvim_buf_set_lines(state.input_buf, 0, -1, false, out)
@@ -253,6 +256,10 @@ local function launch(target, source_lines)
     local input = api.nvim_buf_get_lines(state.input_buf, 0, -1, false)
     local out = api.nvim_buf_get_lines(state.output_buf, 0, -1, false)
     local text = table.concat(out, "\n")
+    if state.message or text == "" then
+      require("lib.nvim.notify").create("[language.translate]").warn("No translation to copy yet")
+      return
+    end
     pcall(vim.fn.setreg, "+", text)
     pcall(vim.fn.setreg, '"', text)
     require("language.translate.history").record({
