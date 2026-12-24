@@ -76,16 +76,19 @@ function M.run(argv, opts)
   opts = opts or {}
   local on_done = opts.on_done or function() end
   local finished = false
+  -- Set by `cancel`, also when the process has ended and `on_done` waits for the next tick: a caller that cancelled
+  -- never hears of the job again.
+  local cancelled = false
   local timer
 
   ---@type Language.Job
-  local job = { cancel = function() end }
+  local job = {
+    cancel = function()
+      cancelled = true
+    end,
+  }
 
-  local function finish(ok, out, err)
-    if finished then
-      return
-    end
-    finished = true
+  local function stop_timer()
     if timer then
       pcall(function()
         timer:stop()
@@ -93,8 +96,18 @@ function M.run(argv, opts)
       end)
       timer = nil
     end
+  end
+
+  local function finish(ok, out, err)
+    if finished then
+      return
+    end
+    finished = true
+    stop_timer()
     vim.schedule(function()
-      on_done(ok, out or "", err or "")
+      if not cancelled then
+        on_done(ok, out or "", err or "")
+      end
     end)
   end
 
@@ -130,8 +143,10 @@ function M.run(argv, opts)
       return job
     end
     job.cancel = function()
+      cancelled = true
       if not finished then
         finished = true
+        stop_timer()
         pcall(function()
           proc:kill("sigterm")
         end)
@@ -187,7 +202,9 @@ function M.run(argv, opts)
     vim.fn.chanclose(jid, "stdin")
   end
   job.cancel = function()
+    cancelled = true
     if not finished then
+      stop_timer()
       pcall(vim.fn.jobstop, jid)
     end
   end
