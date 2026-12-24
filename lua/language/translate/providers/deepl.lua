@@ -152,13 +152,19 @@ function M.translate(lines, target, source, cfg, cb)
         return
       end
       local translations = decoded.translations
-      if type(translations) ~= "table" then
+      -- One translation per text that was sent; fewer would drop the lines they stand for.
+      if type(translations) ~= "table" or #translations ~= #lines then
         cb(false, "unexpected DeepL response shape")
         return
       end
       local result = {}
       for i = 1, #translations do
-        result[i] = translations[i].text or ""
+        local text = type(translations[i]) == "table" and translations[i].text
+        if type(text) ~= "string" then
+          cb(false, "unexpected DeepL response shape")
+          return
+        end
+        result[i] = text
       end
       cb(true, result)
     end,
