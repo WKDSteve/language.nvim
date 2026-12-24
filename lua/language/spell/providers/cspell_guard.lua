@@ -359,12 +359,15 @@ end
 ---Look at every folder from `dir` up to the root.
 ---@param dir string
 ---@param seen table<string, true>
+---@param been table<string, true>  folders that were looked at already
 ---@return string|nil path, string|nil why
-local function look_up(dir, seen)
+local function look_up(dir, seen, been)
   local at = dir ---@type string|nil
-  while at do
+  while at and not been[at] do
+    been[at] = true
     for _, names in ipairs({ project.CSPELL_CODE, project.CSPELL_DATA, { "package.json" } }) do
-      for _, name in ipairs(names) do
+      for _, name in ipairs(project.possible(at, names)) do
+        coroutine.yield()
         local path = project.join(at, name)
         local stat = uv.fs_lstat(path)
         if stat and stat.type ~= "directory" then
@@ -376,7 +379,6 @@ local function look_up(dir, seen)
       end
     end
     at = project.above(at)
-    coroutine.yield()
   end
 end
 
@@ -412,6 +414,7 @@ local function look_down(dir, seen)
         break
       end
       entries = entries + 1
+      coroutine.yield()
       local path = project.join(at, name)
       local way = links
       if kind ~= "file" and kind ~= "directory" then
@@ -450,45 +453,31 @@ end
 ---@param cb fun(path: string|nil, why: string|nil)
 ---@return Language.Job
 function M.check(from, below, cb)
-  local cancelled = false
-  local walk = coroutine.create(function()
-    local seen = {}
-    for _, dir in ipairs(from) do
-      -- cspell sees the real path of the folder it is started in.
-      for _, at in ipairs({ dir, uv.fs_realpath(dir) }) do
-        local path, why = look_up(vim.fs.normalize(at), seen)
-        if path then
-          return path, why
+  return project.in_steps(
+    function()
+      local seen, been = {}, {}
+      for _, dir in ipairs(from) do
+        -- cspell sees the real path of the folder it is started in.
+        for _, at in ipairs({ dir, uv.fs_realpath(dir) }) do
+          local path, why = look_up(vim.fs.normalize(at), seen, been)
+          if path then
+            return path, why
+          end
         end
       end
-    end
-    if below then
-      return look_down(below, seen)
-    end
-  end)
-  local function step()
-    if cancelled then
-      return
-    end
-    local started = uv.hrtime()
-    repeat
-      local ok, path, why = coroutine.resume(walk)
-      if not ok then
-        cb(below or from[1], "looking for its configuration failed: " .. tostring(path))
-        return
-      elseif coroutine.status(walk) == "dead" then
-        cb(path, why)
-        return
+      if below then
+        return look_down(below, seen)
       end
-    until uv.hrtime() - started > M.STEP_MS * 1e6
-    vim.defer_fn(step, 1)
-  end
-  step()
-  return {
-    cancel = function()
-      cancelled = true
     end,
-  }
+    M.STEP_MS,
+    function(ok, path, why)
+      if ok then
+        cb(path, why)
+      else
+        cb(below or from[1], "looking for its configuration failed: " .. tostring(path))
+      end
+    end
+  )
 end
 
 return M

@@ -329,10 +329,7 @@ local function say_unused_config(path)
   if path == "" or not putil.is_absolute(path) then
     return
   end
-  local dir, file = project.cspell_config(fn.fnamemodify(path, ":h"))
-  if dir and file then
-    project.say_unused("cspell", dir, file)
-  end
+  project.say_unused_cspell(fn.fnamemodify(path, ":h"))
 end
 
 -- ── Public: check a buffer scope ────────────────────────────────────────────

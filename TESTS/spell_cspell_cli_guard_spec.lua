@@ -301,6 +301,20 @@ return function(H)
       H.eq(config.above("//server/share"), nil, "and not to the server")
     end
 
+    -- A slow drive: between two looks at it the editor gets its turn.
+    local lstat, looks = vim.uv.fs_lstat, 0
+    vim.uv.fs_lstat = function(...)
+      looks = looks + 1
+      vim.uv.sleep(2)
+      return lstat(...)
+    end
+    guard.STEP_MS = 1
+    local waiting = guard.check({ project({ ["a.md"] = "" }) }, nil, function() end)
+    vim.uv.fs_lstat = lstat
+    waiting.cancel()
+    guard.STEP_MS = 10
+    H.ok(looks <= 2, "one look, then the editor: " .. looks)
+
     -- Too deep to look through.
     guard.MAX_DEPTH = 2
     refused({ ["a/b/c/d/e.md"] = "" }, "a/b/c", "nested too deeply")

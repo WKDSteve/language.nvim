@@ -6,8 +6,14 @@
 --- count; without the option the first scan of such a project says once that it does not.
 
 local fn = vim.fn
+local uv = vim.uv
 
 local M = {}
+
+---@internal
+---How long one step of a search may keep the editor busy (ms).
+---@type integer
+M.STEP_MS = 10
 
 ---@type table<string, true>  what was said already in this session
 local said = {}
@@ -47,6 +53,37 @@ function M.say_unused(tool, dir, file)
       fn.fnamemodify(dir, ":~")
     )
   )
+end
+
+---Run `walk` as a coroutine that yields between two looks at the disk, so that a slow drive or a large tree does not
+---hold up the editor. What can be done within one step has ended when this returns.
+---@param walk fun(): any, any
+---@param step_ms integer
+---@param on_end fun(ok: boolean, a: any, b: any)  what `walk` returned, or false and the error
+---@return Language.Job
+function M.in_steps(walk, step_ms, on_end)
+  local cancelled = false
+  local co = coroutine.create(walk)
+  local function step()
+    if cancelled then
+      return
+    end
+    local started = uv.hrtime()
+    repeat
+      local ok, a, b = coroutine.resume(co)
+      if not ok or coroutine.status(co) == "dead" then
+        on_end(ok, a, b)
+        return
+      end
+    until uv.hrtime() - started > step_ms * 1e6
+    vim.defer_fn(step, 1)
+  end
+  step()
+  return {
+    cancel = function()
+      cancelled = true
+    end,
+  }
 end
 
 ---The path of `name` in `dir`. `vim.fs.joinpath` turns the two slashes of a network share into one, and that is a
@@ -92,6 +129,22 @@ end
 
 M.CSPELL_DATA, M.CSPELL_CODE = CSPELL_DATA, CSPELL_CODE
 
+---Those of `names` that can be in `dir`: the ones in a folder of it only when that exists. A look costs milliseconds
+---on a network share.
+---@param dir string
+---@param names string[]
+---@return string[]
+function M.possible(dir, names)
+  local there = {} ---@type table<string, boolean>
+  return vim.tbl_filter(function(name)
+    local sub = name:match("^(.-)/")
+    if sub and there[sub] == nil then
+      there[sub] = uv.fs_stat(M.join(dir, sub)) ~= nil
+    end
+    return not sub or there[sub]
+  end, names)
+end
+
 ---Does the package.json in `dir` hold a cspell configuration?
 ---@param dir string
 ---@return boolean
@@ -108,37 +161,44 @@ local function cspell_file(dir)
     return "package.json"
   end
   for _, names in ipairs({ CSPELL_DATA, CSPELL_CODE }) do
-    for _, name in ipairs(names) do
-      if vim.uv.fs_stat(dir .. "/" .. name) then
+    for _, name in ipairs(M.possible(dir, names)) do
+      coroutine.yield()
+      if uv.fs_stat(M.join(dir, name)) then
         return name
       end
     end
   end
 end
 
----@type table<string, { [1]: string, [2]: string }|false>  per folder: live scans ask on every change
-local cspell_seen = {}
+---@type table<string, true>  folders that were looked at: live scans ask on every change
+local cspell_asked = {}
 
----The nearest cspell configuration at or above `dir`.
+---Say once that the nearest cspell configuration at or above `dir` is not used, if there is one.
 ---@param dir string
----@return string|nil dir, string|nil file
-function M.cspell_config(dir)
-  if cspell_seen[dir] == nil then
-    cspell_seen[dir] = false
-    local at = dir ---@type string|nil
-    while at do
-      local file = cspell_file(at)
-      if file then
-        cspell_seen[dir] = { at, file }
-        break
+---@return nil
+function M.say_unused_cspell(dir)
+  if cspell_asked[dir] then
+    return
+  end
+  cspell_asked[dir] = true
+  M.in_steps(
+    function()
+      local at = dir ---@type string|nil
+      while at do
+        local file = cspell_file(at)
+        if file then
+          return at, file
+        end
+        at = M.above(at)
       end
-      at = M.above(at)
+    end,
+    M.STEP_MS,
+    function(ok, at, file)
+      if ok and at then
+        M.say_unused("cspell", at, file)
+      end
     end
-  end
-  local hit = cspell_seen[dir]
-  if hit then
-    return hit[1], hit[2]
-  end
+  )
 end
 
 return M

@@ -49,6 +49,8 @@ return function(H)
     }
     package.loaded["lib.nvim.bindings.autocmd"] = { create = function() end }
     said = {}
+    -- One step is enough for the whole search: what is said has been said when the check returns.
+    require("language.spell.providers.project_config").STEP_MS = 60000
     local server = require("language.spell.providers.cspell_server")
     local ready = false
     return function(path, trust)
@@ -115,6 +117,25 @@ return function(H)
     H.eq(check(root .. "/code/a.md", true).trust, true, "with the option: trusted")
     check(root .. "/data/a.md", true)
     H.eq(#said, 0, "and nothing is said")
+
+    -- On a slow drive the search goes on beside the editor.
+    client()
+    local config = require("language.spell.providers.project_config")
+    config.STEP_MS = 1
+    local stat, looks = vim.uv.fs_stat, 0
+    vim.uv.fs_stat = function(...)
+      looks = looks + 1
+      vim.uv.sleep(2)
+      return stat(...)
+    end
+    config.say_unused_cspell(root .. "/code/sub")
+    vim.uv.fs_stat = stat
+    H.ok(looks <= 4, "a few looks, then the editor: " .. looks)
+    H.eq(#said, 0, "not said yet")
+    vim.wait(20000, function()
+      return #said > 0
+    end, 5)
+    H.contains(said[1] or "", "cspell.config.js", "said when it is found")
   end)
 
   vim.notify = notify
