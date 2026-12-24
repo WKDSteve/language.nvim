@@ -19,6 +19,37 @@ local function editable(bufnr)
   return type(bufnr) == "number" and api.nvim_buf_is_valid(bufnr) and api.nvim_buf_is_loaded(bufnr)
 end
 
+---Hold the word of `issue` while a menu is open. The returned function gives the issue at its present position; with
+---`lost` set when the word was changed or deleted meanwhile, `replace_at` then refuses it.
+---@param issue LanguageSpellIssue
+---@return fun(): LanguageSpellIssue
+function M.hold(issue)
+  local function as_it_was()
+    return issue
+  end
+  if issue.lost or not editable(issue.bufnr) or not issue.end_col then
+    return as_it_was
+  end
+  local row, from, to = issue.lnum - 1, issue.col - 1, issue.end_col - 1
+  local ok, text = pcall(api.nvim_buf_get_text, issue.bufnr, row, from, row, to, {})
+  -- not where the scan saw it: nothing to hold, `replace_at` says so
+  if not ok or text[1] ~= issue.word then
+    return as_it_was
+  end
+  local release = require("lib.nvim.buffer.hold")(issue.bufnr, { row, from }, { row, to })
+  return function()
+    local at = release()
+    if at and at[1] == row and at[2] == from then
+      return issue
+    end
+    return vim.tbl_extend("force", issue, at and {
+      lnum = at[1] + 1,
+      col = at[2] + 1,
+      end_col = at[4] + 1,
+    } or { lost = true })
+  end
+end
+
 ---Replace the exact word occurrence described by `issue` with `word`.
 ---@param issue LanguageSpellIssue
 ---@param word string
@@ -30,12 +61,15 @@ function M.replace_at(issue, word)
   if type(word) ~= "string" or word == "" then
     return false, "invalid replacement"
   end
+  if issue.lost then
+    return false, ("'%s' is gone or was changed; not replaced with '%s'"):format(issue.word, word)
+  end
   local lnum = issue.lnum - 1
 
   -- The issue's byte range was computed by a scan that can be arbitrarily
-  -- stale by the time this runs: the caller (item_menu.lua) opens an async
-  -- suggestion picker in between, and the buffer may have changed underneath
-  -- it (an edit in another window, an LSP fix, undo). Re-verify the range
+  -- stale by the time this runs: the caller (item_menu.lua) holds the word only
+  -- from the moment its menu opens, and the buffer may have changed before
+  -- (an edit in another window, an LSP fix, undo). Re-verify the range
   -- still holds `issue.word` right before writing; otherwise the range may
   -- now denote unrelated text and a blind `nvim_buf_set_text` would silently
   -- overwrite it instead of failing loudly.
