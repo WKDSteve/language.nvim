@@ -99,7 +99,12 @@ local function out_new_buffer(lines, layout, source_bufnr)
   elseif layout == "tab" then
     -- not `tabnew`: it leaves an empty buffer behind in the list
     vim.cmd("tab split")
+  elseif vim.wo.winfixbuf then
+    -- a window that keeps its buffer (a tree, a list): beside it instead of nowhere
+    vim.cmd("split")
   end
+  -- (a split takes the option along)
+  api.nvim_set_option_value("winfixbuf", false, { scope = "local", win = 0 })
 
   local buf = api.nvim_create_buf(true, false)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
