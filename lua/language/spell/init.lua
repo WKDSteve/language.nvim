@@ -265,6 +265,32 @@ end
 ---@type fun(bufnr: integer)
 local end_session
 
+---@internal
+---Keep the line range of a selection session on its lines while the text is edited. Not an extmark: a replacement
+---of whole lines, as "Replace all in buffer" does it, moves both of its ends to the first line.
+---@param bufnr integer
+---@param st LanguageSpellBufState
+---@return nil
+local function follow_range(bufnr, st)
+  api.nvim_buf_attach(bufnr, false, {
+    on_lines = function(_, _, _, first, last, new_last)
+      if sessions[bufnr] ~= st then
+        return true -- the session is over: detach
+      end
+      local range, delta = st.range, new_last - last
+      local s = range.s - 1 -- 0-based as `first`; `range.e` is then exclusive
+      local emptied = s == range.e and first == s
+      if last <= s and not emptied then
+        range.s, range.e = range.s + delta, range.e + delta
+      elseif first < range.e or emptied then
+        s = math.min(s, math.max(first, new_last))
+        range.s, range.e = s + 1, math.max(s, range.e + delta)
+      end
+    end,
+    on_reload = function() end, -- without it `:edit` ends the attachment
+  })
+end
+
 ---Re-scan the given (or current) buffer session and update diagnostics + list.
 ---@param bufnr? integer
 ---@return nil
@@ -274,7 +300,11 @@ function M.refresh(bufnr)
     return
   end
 
-  local scope = { kind = "buffer", bufnr = bufnr }
+  local range = sessions[bufnr].range
+  local scope = range
+      and { kind = "selection", bufnr = bufnr, range = { s = range.s, e = range.e } }
+    or { kind = "buffer", bufnr = bufnr }
+  ---@cast scope LanguageScope
   local issues = collect.scan(scope, cfg())
 
   list.clear({ [bufnr] = true })
@@ -410,6 +440,10 @@ function M.run(lang, scope)
     lang = lang or vim.bo[bufnr].spelllang,
     win = win,
   }
+  if scope.kind == "selection" and scope.range then
+    sessions[bufnr].range = { s = scope.range.s, e = scope.range.e }
+    follow_range(bufnr, sessions[bufnr])
+  end
 
   touch(list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights))
   attach_keymaps(bufnr)
