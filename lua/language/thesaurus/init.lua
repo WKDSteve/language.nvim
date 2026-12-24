@@ -85,9 +85,11 @@ function M.synonyms(word, cb)
   end
 
   -- Word and limit travel as url-encoded query params (`query`, which adds the
-  -- `?` itself, so the base URL carries none).
+  -- `?` itself, so the base URL carries none). `url_stdin`: the word is not in
+  -- curl's command line, which every process on the machine can read.
   require("lib.nvim.net.curl").fetch_raw("https://api.datamuse.com/words", {
     query = { rel_syn = word, max = tostring(c.max or 20) },
+    url_stdin = true,
     timeout_ms = c.timeout_ms or 6000,
   }, function(ok, resp)
     local tnotify = require("lib.nvim.notify").create("[language.thesaurus]")

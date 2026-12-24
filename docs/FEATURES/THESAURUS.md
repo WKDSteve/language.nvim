@@ -6,6 +6,9 @@
 synonym looked up from the free, keyless Datamuse API (async), or from a
 `custom` source/language if configured. Opt-in keymap.
 
+The word goes to curl on stdin, not in its command line, which every process on
+the machine can read.
+
 - **Module:** `thesaurus/init.lua` (`replace_under_cursor`)
 - **Keymaps:** `opts.thesaurus.keymap` (off by default) — [keymaps](../BINDINGS.md#keymaps)
 - **Config:** `opts.thesaurus.keymap`, `opts.thesaurus.custom`
