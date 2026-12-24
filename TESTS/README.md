@@ -97,6 +97,7 @@ testing perf .                               # the process starts of the sheets
 | `config_spec.lua` | the merge, and that `DEFAULTS` survives it unmutated |
 | `hover_spec.lua` | the word under the cursor as a hover.nvim float — the word finder, the target language, decline-vs-fail, the rate-limit failure path, and `on_request` registration (translate provider and hover.nvim both stubbed) |
 | `health_spec.lua` | `:checkhealth language` (`M.check()`) branch by branch: version/native-provider detection, every optional-tool present/absent pair (including the cspell-without-node middle case), the attached-grammar-client list, deepl-key resolution, the effective-config echo, and `check_hover()`'s four states — with every collaborator (tools, LSP clients, hover.nvim, which-key, `lib.nvim.deps.health`) stubbed or monkeypatched; also the old-lib.nvim case (no composer module: one warning, the tail skipped, no crash) and the ui.nvim line (warn without, ok with) |
+| `spell_open_literal_spec.lua` | `item_menu.jump_to`: files are opened by their real names (a `$NAME`, a line break, a leading `+`, `%`, `#`, a backtick) |
 
 Adding one: write `TESTS/<name>_spec.lua` returning `function(H) ... end`, then
 run `scripts/test.sh` (it is discovered by its `_spec.lua` suffix). `H` is the harness — `eq`, `ok`, `falsy`, `contains`,
