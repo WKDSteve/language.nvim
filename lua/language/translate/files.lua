@@ -118,6 +118,44 @@ local function suffix_path(abs, target)
   return dir .. "/" .. stem .. "." .. target .. (ext ~= "" and ("." .. ext) or "")
 end
 
+local BOM = "\239\187\191"
+
+---@internal
+---What `readfile()` leaves out of the lines of a file: a byte order mark, CRLF line ends, a missing last line end.
+---@param path string
+---@return { bom: boolean, eol: string, last: boolean }
+local function format_of(path)
+  local fd = io.open(path, "rb")
+  local data = fd and fd:read("*a") or ""
+  if fd then
+    fd:close()
+  end
+  return {
+    bom = data:sub(1, 3) == BOM,
+    eol = data:match("^[^\n]*\r\n") and "\r\n" or "\n",
+    last = data == "" or data:sub(-1) == "\n",
+  }
+end
+
+---@internal
+---Write `lines` in the format of the file they are a translation of.
+---@param path string
+---@param lines string[]
+---@param format { bom: boolean, eol: string, last: boolean }
+---@return boolean ok
+local function write_lines(path, lines, format)
+  local data = (format.bom and BOM or "")
+    .. table.concat(lines, format.eol)
+    .. ((format.last and #lines > 0) and format.eol or "")
+  local fd = io.open(path, "wb")
+  if not fd then
+    return false
+  end
+  local wrote = fd:write(data)
+  local closed = fd:close()
+  return (wrote and closed) and true or false
+end
+
 ---@internal
 ---Deliver one file's translation according to `mode`.
 ---@param mode string
@@ -148,15 +186,13 @@ local function deliver(mode, abs, original, result, target)
     if #current ~= #original or table.concat(current, "\n") ~= table.concat(original, "\n") then
       return nil, nil, "skipped, file changed on disk during translation: " .. abs
     end
-    local ok_write, code = pcall(fn.writefile, result, abs)
-    if not ok_write or code == -1 then
+    if not write_lines(abs, result, format_of(abs)) then
       return nil, nil, "failed to write " .. abs
     end
     return abs, nil, nil
   else -- suffix
     local dst = suffix_path(abs, target)
-    local ok_write, code = pcall(fn.writefile, result, dst)
-    if not ok_write or code == -1 then
+    if not write_lines(dst, result, format_of(abs)) then
       return nil, nil, "failed to write " .. dst
     end
     return dst, nil, nil
