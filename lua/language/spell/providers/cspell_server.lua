@@ -244,6 +244,12 @@ local function ensure_started(cfg, cb)
       on_exit = function()
         state.ready = false
         state.jid = nil
+        if state.starting then
+          -- Gone before its ready line (a node that is too old, a crash while loading): those who wait for the start
+          -- are told, and it is not tried again on every scan.
+          state.failed = true
+          flush_start(false)
+        end
         -- Drop any waiting requests.
         local dropped_any = false
         for id, pcb in pairs(state.pending) do
