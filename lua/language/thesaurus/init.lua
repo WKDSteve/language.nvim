@@ -116,28 +116,39 @@ function M.word_under_cursor()
   if line == "" then
     return "", row, col, row, col
   end
-  -- Expand [%w_'] around the cursor (1-based string indexing).
-  local i = col + 1
-  local n = #line
-  local function is_word(ch)
-    return ch ~= "" and ch:match("[%w_']") ~= nil
+  -- Expand [%w_'] and the letters outside ASCII around the cursor, character by character: a byte pattern ends the
+  -- word at every umlaut (`schön` was looked up, and replaced, as `sch`).
+  ---@type { from: integer, to: integer, word: boolean }[]  1-based, inclusive bytes
+  local chars = {}
+  local at
+  for from, char in line:gmatch("()([%z\1-\127\194-\244][\128-\191]*)") do
+    local word
+    if #char == 1 then
+      word = char:match("[%w_']") ~= nil
+    else
+      word = vim.fn.charclass(char) == 2
+    end
+    chars[#chars + 1] = { from = from, to = from + #char - 1, word = word }
+    if from <= col + 1 then
+      at = #chars
+    end
   end
   -- If the cursor sits just past the word end, step back onto it.
-  if not is_word(line:sub(i, i)) and i > 1 and is_word(line:sub(i - 1, i - 1)) then
-    i = i - 1
+  if at and not chars[at].word and at > 1 and chars[at - 1].word then
+    at = at - 1
   end
-  local s = i
-  while s > 1 and is_word(line:sub(s - 1, s - 1)) do
-    s = s - 1
-  end
-  local e = i
-  while e < n and is_word(line:sub(e + 1, e + 1)) do
-    e = e + 1
-  end
-  if not is_word(line:sub(i, i)) then
+  if not at or not chars[at].word then
     return "", row, col, row, col
   end
-  return line:sub(s, e), row, s - 1, row, e
+  local s, e = at, at
+  while s > 1 and chars[s - 1].word do
+    s = s - 1
+  end
+  while e < #chars and chars[e + 1].word do
+    e = e + 1
+  end
+  local from, to = chars[s].from, chars[e].to
+  return line:sub(from, to), row, from - 1, row, to
 end
 
 ---Replace the word under the cursor with a synonym picked from a list.
