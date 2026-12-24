@@ -102,6 +102,8 @@ defaulting to the whole-buffer scope.
                             | split | tab | insert | clipboard | notify
         --files=<mode>      output mode when scope is cwd/path=<p> — see
                             |language-translate-files|
+        --force             overwrite existing files without asking (scope
+                            cwd/path=<p>)
         scope               selection (default with a range) | buffer | cwd
                             | path=<p> (a file or directory) | cword (the
                             word under the cursor,
@@ -120,7 +122,7 @@ defaulting to the whole-buffer scope.
     unzip, bsdtar or 7z to unpack and zip, bsdtar or 7z to pack.
 
                                                              *:TranslateReplace*
-:[range]TranslateReplace <lang> [--nocode] [scope]
+:[range]TranslateReplace[!] <lang> [--nocode] [scope]
     Translate the given range/selection to <lang> and **replace it in
     place** — the direct, mutating counterpart to :Translate (this is what
     :Translate did before language.nvim gained a non-mutating default; the
@@ -129,7 +131,7 @@ defaulting to the whole-buffer scope.
     inline-code lines. `scope` is `selection` (default with a range) |
     `buffer` | `cwd` | `path=<p>` — for `cwd`/`path=<dir>` this picks and
     overwrites multiple files in place, for `path=<file>` that one file
-    (both with a confirmation prompt), see
+    (both with a confirmation prompt, none with [!]), see
     |language-translate-files|.
     Examples: >
         :'<,'>TranslateReplace DE
@@ -166,11 +168,15 @@ holds).
     (by `translate.files.extensions`, skipping .git/node_modules/…), opens a
     multi-select chooser (<Tab> to toggle, <CR> to confirm), then translates
     each picked file. Output per file:
-        suffix   write a sibling  name.<LANG>.ext  (default, non-destructive)
+        suffix   write a sibling  name.<LANG>.ext  (default; asks once, before
+                 the run, if some of them exist already)
         replace  overwrite the file in place (asks for confirmation first)
         buffers  open each translation in a scratch buffer (no disk write)
     `:Translate … --files=<mode>` overrides `translate.files.output` for one
     call; `:TranslateReplace … cwd|path=<p>` always forces `replace`.
+    `:Translate … --force`, `:TranslateReplace!` and `force = true` (Lua)
+    overwrite without a question. Without a UI (headless) nobody can be
+    asked: a run that would overwrite files is refused unless it is forced.
     Note: `--nocode` code-skipping applies to buffer/selection translation,
     not to whole-file translation. In `replace` mode, each file is
     re-verified against its on-disk content immediately before it is

@@ -21,7 +21,7 @@ that holds for all ranges at once.
 
 - **Tab:** true
 - **Module:** `translate/init.lua`, `translate/output/init.lua`
-- **Usercmds:** `:Translate <lang> [--nocode|--output=<m>|--files=<m>] [cword|selection|buffer|visible|cwd|path=<p>]`, `:TranslateReplace <lang> [--nocode] [selection|buffer|visible|cwd|path=<p>]` — [user commands](../BINDINGS.md#user-commands)
+- **Usercmds:** `:Translate <lang> [--nocode|--output=<m>|--files=<m>|--force] [cword|selection|buffer|visible|cwd|path=<p>]`, `:TranslateReplace <lang> [--nocode] [selection|buffer|visible|cwd|path=<p>]` — [user commands](../BINDINGS.md#user-commands)
 - **One word:** the `cword` scope, and — with hover.nvim installed — `:Hover show` over a word. See [HOVER.md](HOVER.md).
 - **Config:** `opts.translate.default_output` (default `"popup"`), `opts.translate.engine` (default `"google"`)
 
@@ -637,6 +637,12 @@ translates each — writing a language-suffixed sibling file by default
 (`name.DE.ext`), overwriting in place with `--files=replace` (confirmed),
 or opening scratch buffers with `--files=buffers`.
 `:TranslateReplace <lang> cwd` forces file-mode `replace`.
+
+Existing files are overwritten only after a question, one for the whole run: for
+`suffix` it names the `name.DE.ext` that are there already, for `replace` the files
+to overwrite. "No" translates nothing. `:Translate … --force`, `:TranslateReplace!` and
+`force = true` in the Lua API skip the question. Without a UI (headless) the run is
+refused instead, unless it is forced.
 
 The files offered are those with an extension of `translate.files.extensions`
 and no larger than `translate.files.max_kb` (default `512` KB); `translate.files.output`

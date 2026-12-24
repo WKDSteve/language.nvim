@@ -32,5 +32,7 @@
 ---Output mode for a cwd/path scope (`suffix`|`replace`|`buffers`); default
 ---`translate.files.output`, or `replace` when `output` is `replace`.
 ---@field files  string|nil
+---cwd/path scope: overwrite existing files without a question.
+---@field force  boolean|nil
 
 return {}

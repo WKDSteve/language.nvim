@@ -100,7 +100,7 @@ end
 ---(popup, non-mutating). Use `M.translate_replace` to force in-place replace.
 ---@see M.translate_replace
 ---@param lang string  target language, e.g. "EN", "DE"
----@param opts table|nil  { nocode?, output?, scope?, files? }  (cwd/path scope: see translate.run_files)
+---@param opts table|nil  { nocode?, output?, scope?, files?, force? }  (cwd/path scope: see translate.run_files)
 ---@return nil
 function M.translate(lang, opts)
   require("language.translate").run(lang, opts)

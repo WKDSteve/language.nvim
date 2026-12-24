@@ -5,7 +5,8 @@
 --- the kit multi-select chooser (<Tab> to toggle), then translates each file
 --- sequentially (progress feedback) and writes the result according to the
 --- output mode:
----   "suffix"  → sibling file  name.<TARGET>.ext  (default, non-destructive)
+---   "suffix"  → sibling file  name.<TARGET>.ext  (default; asks before it
+---               overwrites one that exists)
 ---   "replace" → overwrite the file in place (asks for confirmation first)
 ---   "buffers" → open each translation in a scratch buffer (no disk write)
 ---
@@ -179,8 +180,9 @@ end
 ---                           detect a concurrent edit in `replace` mode
 ---@param result string[]
 ---@param target string
+---@param agreed table<string, true>|nil  the existing siblings that may be overwritten; nil: all
 ---@return string|nil written_path, integer|nil bufnr, string|nil err
-local function deliver(mode, abs, original, result, target)
+local function deliver(mode, abs, original, result, target, agreed)
   if mode == "buffers" then
     local buf = api.nvim_create_buf(true, false)
     api.nvim_buf_set_lines(buf, 0, -1, false, result)
@@ -207,6 +209,10 @@ local function deliver(mode, abs, original, result, target)
     return abs, nil, nil
   else -- suffix
     local dst = suffix_path(abs, target)
+    -- Not there when the user was asked, so nobody agreed to lose it.
+    if agreed and not agreed[dst] and vim.uv.fs_stat(dst) then
+      return nil, nil, "skipped, file appeared during translation: " .. dst
+    end
     if not write_lines(dst, result, format_of(abs)) then
       return nil, nil, "failed to write " .. dst
     end
@@ -220,8 +226,9 @@ end
 ---@param target string
 ---@param mode string
 ---@param on_done fun()|nil
+---@param agreed table<string, true>|nil  suffix mode: the existing siblings that may be overwritten; nil: all
 ---@return nil
-function M.process(provider, picked, target, mode, on_done)
+function M.process(provider, picked, target, mode, on_done, agreed)
   local prog = require("lib.nvim.progress").create({ title = "[language]" })
   local c = cfg()
   local i = 0
@@ -255,7 +262,7 @@ function M.process(provider, picked, target, mode, on_done)
       end
       settled = true
       if ok2 and type(result) == "table" then
-        local written, buf, derr = deliver(mode, picked[i].abs, lines, result, target)
+        local written, buf, derr = deliver(mode, picked[i].abs, lines, result, target, agreed)
         if derr then
           notify.error(("translate write failed: %s (%s)"):format(picked[i].rel, derr))
         else
@@ -333,10 +340,86 @@ function M.target(scope)
   return nil, "no such file or directory: " .. path
 end
 
----Run multi-file translation under `opts.dir`, or translate the one file
----`opts.file` the same way without a picker.
+---How many existing files the question names before it only counts the rest.
+local MAX_NAMES = 5
+
+---@internal
+---Ask once whether files may be overwritten. Without a UI there is nobody to ask: refused.
+---@param question string
+---@param what string  the files, for the message of a refusal
+---@return boolean
+local function may_overwrite(question, what)
+  if #api.nvim_list_uis() == 0 then
+    notify.warn(
+      ("not overwritten, nothing translated: %s (to overwrite: :Translate --force, :TranslateReplace!, Lua: force = true)"):format(
+        what
+      )
+    )
+    return false
+  end
+  if fn.confirm(question, "&Yes\n&No", 2) ~= 1 then
+    notify.info("cancelled")
+    return false
+  end
+  return true
+end
+
+---@internal
+---Translate `picked`, after one question if that overwrites files.
+---@param provider LanguageTranslateProvider
+---@param picked { rel: string, abs: string }[]
 ---@param target string
----@param opts { dir?: string, file?: string, mode?: string }
+---@param mode string
+---@param force boolean|nil  overwrite without the question
+---@return nil
+local function start(provider, picked, target, mode, force)
+  if force or mode == "buffers" then
+    M.process(provider, picked, target, mode)
+    return
+  end
+
+  if mode == "replace" then
+    local what = #picked == 1 and fn.fnamemodify(picked[1].abs, ":t")
+      or ("%d file(s)"):format(#picked)
+    if
+      may_overwrite(("Overwrite %s in place with the %s translation?"):format(what, target), what)
+    then
+      M.process(provider, picked, target, mode)
+    end
+    return
+  end
+
+  ---@type table<string, true>, string[]
+  local agreed, names = {}, {}
+  for _, f in ipairs(picked) do
+    local dst = suffix_path(f.abs, target)
+    if vim.uv.fs_stat(dst) then
+      agreed[dst] = true
+      names[#names + 1] = fn.fnamemodify(dst, ":~:.")
+    end
+  end
+  if #names > 0 then
+    local what = table.concat(names, ", ", 1, math.min(#names, MAX_NAMES))
+    if #names > MAX_NAMES then
+      what = ("%s and %d more"):format(what, #names - MAX_NAMES)
+    end
+    local question = ("%d of %d translation(s) exist already: %s\nOverwrite?"):format(
+      #names,
+      #picked,
+      what
+    )
+    if not may_overwrite(question, what) then
+      return
+    end
+  end
+  M.process(provider, picked, target, mode, nil, agreed)
+end
+
+---Run multi-file translation under `opts.dir`, or translate the one file
+---`opts.file` the same way without a picker. Existing files are overwritten
+---only after a question, or with `opts.force`.
+---@param target string
+---@param opts { dir?: string, file?: string, mode?: string, force?: boolean }
 ---@return nil
 function M.run(target, opts)
   if type(target) ~= "string" or target == "" then
@@ -357,18 +440,8 @@ function M.run(target, opts)
       return
     end
     local fmode = opts.mode or (c.files and c.files.output) or "suffix"
-    if fmode == "replace" then
-      local ans = fn.confirm(
-        ("Overwrite %s in place with the %s translation?"):format(fn.fnamemodify(abs, ":t"), target),
-        "&Yes\n&No",
-        2
-      )
-      if ans ~= 1 then
-        notify.info("cancelled")
-        return
-      end
-    end
-    M.process(provider, { { rel = fn.fnamemodify(abs, ":~:."), abs = abs } }, target, fmode)
+    local one = { { rel = fn.fnamemodify(abs, ":~:."), abs = abs } }
+    start(provider, one, target, fmode, opts.force)
     return
   end
 
@@ -401,18 +474,7 @@ function M.run(target, opts)
       if #picked == 0 then
         return
       end
-      if mode == "replace" then
-        local ans = fn.confirm(
-          ("Overwrite %d file(s) in place with the %s translation?"):format(#picked, target),
-          "&Yes\n&No",
-          2
-        )
-        if ans ~= 1 then
-          notify.info("cancelled")
-          return
-        end
-      end
-      M.process(provider, picked, target, mode)
+      start(provider, picked, target, mode, opts.force)
     end,
   })
 end
