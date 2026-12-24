@@ -99,7 +99,7 @@ function M.scan(bufnr)
     list.clear({ [bufnr] = true })
     list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights)
     attached[bufnr] = true
-  end)
+  end, "live")
 end
 
 ---Debounced live rescan trigger.
