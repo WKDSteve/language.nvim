@@ -54,4 +54,18 @@ function M.bufnr_for(path)
   return real and real == vim.uv.fs_realpath(api.nvim_buf_get_name(buf)) and buf or nil
 end
 
+---A reader for single lines of the files a CLI reported on: `read(path, lnum)`, each file read once.
+---@return fun(path: string, lnum: integer): string|nil
+function M.line_reader()
+  ---@type table<string, string[]>
+  local files = {}
+  return function(path, lnum)
+    if not files[path] then
+      local ok, lines = pcall(fn.readfile, path)
+      files[path] = ok and type(lines) == "table" and lines or {}
+    end
+    return files[path][lnum]
+  end
+end
+
 return M

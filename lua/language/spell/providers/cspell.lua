@@ -27,6 +27,23 @@ function M.available()
   return fn.executable("cspell") == 1
 end
 
+---@internal
+---The byte column of `word`: cspell counts UTF-16 units, so every umlaut in front of the word moves its column.
+---@param line string|nil
+---@param col integer
+---@param word string
+---@return integer
+local function byte_col(line, col, word)
+  if not line or line:sub(col, col + #word - 1) == word then
+    return col
+  end
+  local ok, byte = pcall(vim.str_byteindex, line, "utf-16", col - 1, false)
+  if ok and line:sub(byte + 1, byte + #word) == word then
+    return byte + 1
+  end
+  return col
+end
+
 ---Parse cspell lint output into issues. Public for testing.
 ---@param out string
 ---@param base string|nil
@@ -34,12 +51,13 @@ end
 function M.parse(out, base)
   ---@type LanguageSpellIssue[]
   local issues = {}
+  local line_at = putil.line_reader()
   for line in out:gmatch("[^\r\n]+") do
     -- "path:line:col - Unknown word (word)"
     local path, lnum, col, word = line:match("^(.-):(%d+):(%d+)%s*%-%s*Unknown word%s*%((.-)%)")
     if path and word then
       local abs = putil.resolve_path(path, base)
-      local c = tonumber(col) or 1
+      local c = byte_col(line_at(abs, tonumber(lnum) or 1), tonumber(col) or 1, word)
       ---@type LanguageSpellIssue
       local issue = {
         bufnr = putil.bufnr_for(abs),
