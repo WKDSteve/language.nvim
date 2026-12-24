@@ -44,7 +44,8 @@ local function to_german(text)
 end
 
 if program == "curl" then
-  local url = args[#args] or ""
+  -- `url_stdin` of lib.nvim.net.curl: the URL is a line of the config on stdin
+  local url = stdin:match('^url = "([^"]*)"') or args[#args] or ""
   if url:find("translate.googleapis.com", 1, true) then
     -- the request body is `q=<url-encoded text>`; the answer comes with its headers (`-i`)
     local text = (
