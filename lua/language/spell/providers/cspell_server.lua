@@ -149,8 +149,17 @@ local function handle_line(line)
   if msg.id then
     local pcb = state.pending[msg.id]
     state.pending[msg.id] = nil
+    if type(msg.issues) ~= "table" then
+      -- No issues and "the check failed" must not look the same.
+      local why = type(msg.error) == "string" and msg.error or "an answer without issues"
+      warn_once(
+        ("cspell server: check failed (%s) -- showing results from other providers only"):format(
+          why
+        )
+      )
+    end
     if pcb then
-      pcb(msg.issues or {})
+      pcb(type(msg.issues) == "table" and msg.issues or {})
     end
   end
 end
