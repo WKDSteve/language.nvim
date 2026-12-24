@@ -204,22 +204,24 @@ end
 ---@param out LanguageSpellIssue[] appended to in place
 ---@param cfg LanguageSpellCfg
 ---@param spellable? fun(lnum: integer, col: integer): boolean  # nil = treat all text as spellable
+---@param all_lines? string[]  the whole text when `lines` is a part of it: a directive above the part counts, too
 ---@return nil
-local function scan_lines(lines, first_lnum, bufnr, path, out, cfg, spellable)
+local function scan_lines(lines, first_lnum, bufnr, path, out, cfg, spellable, all_lines)
   local check = vim.spell.check
   local ws = cfg.word_split or {}
   local do_split = ws.enable == true
   local min_length = ws.min_length or 4
   local regions = cfg.regions
 
-  local disabled, whole_file = disabled_lines(lines)
+  local disabled, whole_file = disabled_lines(all_lines or lines)
+  local offset = all_lines and first_lnum - 1 or 0
   if whole_file then
     return
   end
 
   for i = 1, #lines do
     local line = lines[i]
-    local errs = (not disabled[i]) and check(line) or {}
+    local errs = (not disabled[i + offset]) and check(line) or {}
     if #errs > 0 then
       local spans = skip_spans(line, regions)
       local lnum = first_lnum + i - 1
@@ -299,7 +301,8 @@ local function collect_buf_range(bufnr, s, e, out, cfg)
   end
   local lines = api.nvim_buf_get_lines(bufnr, s - 1, e, false)
   local spellable = region_predicate(bufnr, cfg)
-  scan_lines(lines, s, bufnr, api.nvim_buf_get_name(bufnr), out, cfg, spellable)
+  local all = (s > 1 or e < total) and api.nvim_buf_get_lines(bufnr, 0, -1, false) or nil
+  scan_lines(lines, s, bufnr, api.nvim_buf_get_name(bufnr), out, cfg, spellable, all)
 end
 
 ---@internal
