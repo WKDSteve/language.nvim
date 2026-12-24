@@ -129,7 +129,7 @@ local defaults = {
     keymaps = { operator = false, visual = false, to = {} },
     -- Multi-file translation (:Translate cwd / path=<p>): pick files (kit
     -- multi-select, <Tab>), then per file:
-    --   "suffix"  → write a sibling file  name.<TARGET>.ext  (non-destructive, default)
+    --   "suffix"  → write a sibling file  name.<TARGET>.ext  (default; asks before overwriting one)
     --   "replace" → overwrite the file in place (asks for confirmation first)
     --   "buffers" → open each translation in a scratch buffer (no disk write)
     -- Override per call with `--files=<mode>`.

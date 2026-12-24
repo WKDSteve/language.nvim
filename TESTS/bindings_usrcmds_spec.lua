@@ -106,6 +106,13 @@ return function(H)
       "--files=<mode> reaches run_files as opts.mode"
     )
 
+    H.eq(translate_calls[#translate_calls].opts.force, false, "files are not overwritten unasked")
+    vim.cmd("Translate FR --force cwd")
+    H.eq(translate_calls[#translate_calls].opts.force, true, "--force reaches run_files")
+    vim.cmd("TranslateReplace! FR cwd")
+    H.eq(translate_calls[#translate_calls].opts.force, true, "and so does :TranslateReplace!")
+    H.eq(translate_calls[#translate_calls].opts.mode, "replace", "which still replaces")
+
     -- `path=<dir>` opens the multi-file picker, `path=<file>` translates that one file through
     -- the same run_files path. `--nocode` is not forwarded to run_files either.
     local scratch_dir = (vim.fn.tempname() .. "-usrcmds"):gsub("\\", "/")

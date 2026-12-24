@@ -146,12 +146,15 @@ local function dispatch_translate(o, force_output, force_files_mode)
   local tokens = vim.split(o.args or "", "%s+", { trimempty = true })
 
   local nocode = false
+  local force = force_output ~= nil and o.bang or false
   local output = force_output
   local files_mode = force_files_mode
   local kept = {}
   for _, t in ipairs(tokens) do
     if t == "--nocode" or t == "-nocode" then
       nocode = true
+    elseif t == "--force" then
+      force = true
     elseif not force_output and t:match("^%-%-output=") then
       output = t:gsub("^%-%-output=", "")
     elseif not force_files_mode and t:match("^%-%-files=") then
@@ -198,7 +201,7 @@ local function dispatch_translate(o, force_output, force_files_mode)
     end
     require("language.translate").run_files(
       rest[1],
-      { dir = target.dir, file = target.file, mode = files_mode }
+      { dir = target.dir, file = target.file, mode = files_mode, force = force }
     )
     return
   end
@@ -232,7 +235,7 @@ function M.setup()
   -- without touching the buffer). :Translate![lang] opens the interactive
   -- translation window instead.
   composer.verb("Translate", {
-    desc = "Translate (popup by default)  <lang> [--nocode|--output=<m>|--files=<m>] [cword|selection|buffer|visible|cwd|path=<p>]  (! = window)",
+    desc = "Translate (popup by default)  <lang> [--nocode|--output=<m>|--files=<m>|--force] [cword|selection|buffer|visible|cwd|path=<p>]  (! = window)",
     bang = true,
     range = true,
     routes = {
@@ -275,6 +278,11 @@ function M.setup()
               replace = "Overwrite each file in place, after asking",
               buffers = "Open each translation in a new buffer, no disk write",
             },
+          },
+          {
+            name = "force",
+            bool = true,
+            desc = "Overwrite existing files without asking (cwd or path=<p> scope)",
           },
         },
         range = true,
@@ -328,7 +336,8 @@ function M.setup()
   -- `:TranslateReplace` behavior). No `--output=`/`--files=` — its whole
   -- purpose is to replace.
   composer.verb("TranslateReplace", {
-    desc = "Translate and replace in place  <lang> [--nocode] [selection|buffer|visible|cwd|path=<p>]",
+    desc = "Translate and replace in place  <lang> [--nocode] [selection|buffer|visible|cwd|path=<p>]  (! = files unasked)",
+    bang = true,
     range = true,
     routes = {
       {

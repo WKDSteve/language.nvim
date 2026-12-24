@@ -333,7 +333,10 @@ function M.run(lang, opts)
       return
     end
     local files_mode = opts.files or (opts.output == "replace" and "replace" or nil)
-    M.run_files(lang, { dir = target.dir, file = target.file, mode = files_mode })
+    M.run_files(
+      lang,
+      { dir = target.dir, file = target.file, mode = files_mode, force = opts.force }
+    )
     return
   end
 
@@ -403,7 +406,7 @@ end
 ---picker over that directory, `opts.file` translates that one file directly.
 ---@see language.translate.files
 ---@param lang string
----@param opts { dir?: string, file?: string, mode?: string }
+---@param opts { dir?: string, file?: string, mode?: string, force?: boolean }
 ---@return nil
 function M.run_files(lang, opts)
   require("language.translate.files").run(lang, opts)

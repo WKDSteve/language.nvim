@@ -92,7 +92,8 @@ markdown file with inline `` `code` `` spans you don't want mangled).
 
 `:Translate <lang> cwd` opens a multi-select file picker (`<Tab>` to
 toggle) and, by default, writes a **new**, language-suffixed sibling file
-per selection (`notes.md` → `notes.DE.md`) — non-destructive. `--files=
+per selection (`notes.md` → `notes.DE.md`); it asks once before it overwrites
+ones that exist (`--force` does not ask). `--files=
 replace` overwrites the originals in place and asks for confirmation
 first; `--files=buffers` opens scratch buffers instead of touching disk
 at all, useful for reviewing a translation before deciding where it goes.
