@@ -14,7 +14,7 @@ return function(H)
   ignore.has("x") -- loads the list
   local readfile, writefile, open = vim.fn.readfile, vim.fn.writefile, io.open
   local function restore()
-    vim.fn.readfile, vim.fn.writefile, io.open = readfile, writefile, open
+    vim.fn.readfile, vim.fn.writefile, io.open = readfile, writefile, open -- luacheck: ignore 122
   end
   local function other_editor()
     restore()
@@ -29,7 +29,7 @@ return function(H)
       other_editor()
       return lines
     end
-    io.open = function(path, mode)
+    io.open = function(path, mode) -- luacheck: ignore 122
       if mode == "ab" then
         other_editor()
       end

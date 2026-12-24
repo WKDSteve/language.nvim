@@ -23,7 +23,7 @@ return function(H)
     cb(true)
   end
   ---@diagnostic disable-next-line: duplicate-set-field
-  io.open = function(name, mode)
+  io.open = function(name, mode) -- luacheck: ignore 122
     if mode ~= "wb" then
       return open(name, mode)
     end
@@ -51,7 +51,7 @@ return function(H)
       return got ~= nil
     end)
   end)
-  zip.inspect_file, zip.unpack, zip.pack, io.open = inspect_file, unpack, pack, open
+  zip.inspect_file, zip.unpack, zip.pack, io.open = inspect_file, unpack, pack, open -- luacheck: ignore 122
   H.ok(ok, tostring(err))
   H.eq(got and got[1], false, "the run fails")
   H.contains(got[2], "cannot write", "with the reason")

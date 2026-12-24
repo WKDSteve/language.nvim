@@ -30,11 +30,11 @@ return function(H)
     end
     local open, fs_write, fs_rename = io.open, vim.uv.fs_write, vim.uv.fs_rename
     local function restore()
-      io.open, vim.uv.fs_write, vim.uv.fs_rename = open, fs_write, fs_rename
+      io.open, vim.uv.fs_write, vim.uv.fs_rename = open, fs_write, fs_rename -- luacheck: ignore 122
     end
     local ok, err = pcall(function()
       ---@diagnostic disable-next-line: duplicate-set-field
-      io.open = function(name, mode)
+      io.open = function(name, mode) -- luacheck: ignore 122
         local fd, why = open(name, mode)
         if not fd or not (mode or "r"):find("w") then
           return fd, why

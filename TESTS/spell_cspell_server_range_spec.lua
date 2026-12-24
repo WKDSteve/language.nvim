@@ -43,7 +43,6 @@ return function(H)
   local server = require("language.spell.providers.cspell_server")
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "one", "two", "three" })
-  local scope = { kind = "buffer", bufnr = buf }
 
   local ok, err = pcall(function()
     local got
