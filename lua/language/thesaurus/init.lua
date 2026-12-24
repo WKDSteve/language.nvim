@@ -166,28 +166,21 @@ function M.replace_under_cursor(nth)
   end
   local bufnr = api.nvim_get_current_buf()
 
+  -- The lookup and the menu take as long as they take: the word is held meanwhile, so that the synonym goes to it
+  -- wherever it stands by then, and not to an equal word at the old position.
+  local release = require("lib.nvim.buffer.hold")(bufnr, { sr, sc }, { er, ec })
+
   ---@param item string
   local function apply(item)
+    local at = release()
     if type(item) ~= "string" or item == "" then
       return
     end
-    if not api.nvim_buf_is_valid(bufnr) then
-      notify.warn("Replacement discarded: the buffer no longer exists")
+    if not at then
+      notify.warn(("'%s' is gone or was changed; not replaced with '%s'"):format(word, item))
       return
     end
-    -- The span was captured before the lookup + menu wait, both unbounded by
-    -- anything but the user; re-verify it still holds `word` right before
-    -- writing -- same reasoning as spell/core/actions.lua's `replace_at`.
-    local ok_get, current = pcall(api.nvim_buf_get_text, bufnr, sr, sc, er, ec, {})
-    if not ok_get then
-      notify.warn("Replacement discarded: the position is no longer valid")
-      return
-    end
-    if table.concat(current, "\n") ~= word then
-      notify.warn(("Replacement discarded: '%s' is no longer there"):format(word))
-      return
-    end
-    local ok_set, err = pcall(api.nvim_buf_set_text, bufnr, sr, sc, er, ec, { item })
+    local ok_set, err = pcall(api.nvim_buf_set_text, bufnr, at[1], at[2], at[3], at[4], { item })
     if not ok_set then
       notify.error("Could not apply replacement: " .. tostring(err))
     end
@@ -195,6 +188,7 @@ function M.replace_under_cursor(nth)
 
   M.synonyms(word, function(syns)
     if #syns == 0 then
+      release()
       notify.info(("No synonyms for '%s'"):format(word))
       return
     end
@@ -208,6 +202,7 @@ function M.replace_under_cursor(nth)
     -- an edit you did not ask for.
     if nth and nth > 0 then
       if nth > #syns then
+        release()
         notify.info(("Only %d synonym(s) for '%s'"):format(#syns, word))
         return
       end
@@ -219,6 +214,7 @@ function M.replace_under_cursor(nth)
       items = syns,
       title = "Synonyms for '" .. word .. "'",
       on_select = apply,
+      on_cancel = release,
     })
   end)
 end
