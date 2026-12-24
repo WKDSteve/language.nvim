@@ -289,10 +289,11 @@ return function(H)
       release()
       H.eq(
         text(),
-        "NEW-A|NEW-B|one|two|three|four|five",
-        mode .. ": a line inserted above discards"
+        mode == "replace" and "NEW-A|NEW-B|one|two|[FR] three|[FR] four|five"
+          or "NEW-A|NEW-B|one|two|three|four|[FR] three|[FR] four|five",
+        mode .. ": lines inserted above are allowed for"
       )
-      H.eq(#recorded, 0, mode .. ": and nothing is recorded")
+      H.eq(#recorded, 1, mode .. ": and it is recorded")
 
       fresh(five)
       translate.run("FR", { output = mode, scope = sel })
@@ -352,7 +353,11 @@ return function(H)
     )
     vim.api.nvim_buf_set_lines(buf, 0, 0, false, { "NEW" })
     release()
-    H.eq(text(), "NEW|alpha||```|code()|```||omega", "--nocode: a line inserted above discards")
+    H.eq(
+      text(),
+      "NEW|[FR] alpha||```|code()|```||[FR] omega",
+      "--nocode: a line inserted above is allowed for"
+    )
 
     package.loaded["language.translate.history"] = nil
   end
