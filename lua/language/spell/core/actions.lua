@@ -8,6 +8,8 @@
 
 local api = vim.api
 
+local cache = require("language.spell.core.cache")
+
 local M = {}
 
 ---@internal
@@ -167,6 +169,8 @@ function M.add_to_dict(word)
   if not ok then
     return false, tostring(err)
   end
+  -- The text is unchanged, so its cached scan would go on listing the word.
+  cache.clear()
   return true, nil
 end
 
