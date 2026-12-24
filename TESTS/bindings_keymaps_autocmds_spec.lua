@@ -91,10 +91,8 @@ return function(H)
     H.ok(live_events.WinScrolled, "and, with live_scope = 'visible', the scroll-follow rescan too")
 
     -- autocmds.setup(): the write guard really blocks :w on real spelling
-    -- issues. A real `:write` is used rather than `nvim_exec_autocmds`: the
-    -- latter swallows a callback error into an "Error in ... Autocommands"
-    -- message instead of propagating it, which is exactly the abort mechanism
-    -- the guard's own `error()` relies on, so only a real `:write` exercises it.
+    -- issues. This is a `:write` out of Lua code; the typed one, which behaves
+    -- differently, is in spell_write_guard_spec.lua.
     local path = vim.fn.tempname() .. ".md"
     local buf = vim.api.nvim_create_buf(true, false)
     vim.api.nvim_buf_set_name(buf, path)
@@ -105,6 +103,11 @@ return function(H)
     autocmds.setup({
       spell = { filetypes = { "markdown" }, guard = { block_write_on_error = true } },
     })
+    H.eq(
+      #autocmd.registered({ group = "language_nvim", event = "BufWritePre" }),
+      1,
+      "the guard is in the list of bindings, once"
+    )
     local write_ok = pcall(vim.cmd, "write")
     H.falsy(write_ok, "a real spelling issue aborts :write via the guard")
     H.eq(vim.fn.filereadable(path), 0, "and the file was never actually written")

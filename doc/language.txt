@@ -569,6 +569,11 @@ Block writing on errors (opt-in)~
 `spell.guard.block_write_on_error = true` aborts `:w` on `spell.filetypes`
 buffers while spelling errors remain (grammar is advisory and never blocks).
 Bypass a single write with `:noautocmd w`.
+`:wq`, `:x`, `:wall` and `:silent! w` are stopped as well: the buffer stays
+'modified'. `:wall` ends there, so files behind it in the buffer list stay
+'modified', too. If the check itself fails, the file is saved and a warning
+says so. A `:write` out of Lua code raises "Keyboard interrupt" when it is
+stopped.
 
                                                         *language-spell-replace-all*
 `spell.dictionary.replace_all = true` (default) makes "Choose suggestion…" in
