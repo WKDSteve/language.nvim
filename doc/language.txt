@@ -310,6 +310,10 @@ or `spell.max_file_lines`.
     configuration counts, except its `regex`; a scan never changes a file: if
     the configuration asks for that, codespell runs without it and it is
     reported.
+    cspell is asked not to run a project's JavaScript/TypeScript
+    configuration unless the option is set (`CSPELL_TRUST_LEVEL`), but the
+    cspell command line tool up to 10.7.0 does not know that request and runs
+    such a configuration; `cspell_server` does not.
     cspell_server  a persistent Node sidecar that keeps cspell-lib loaded, for
                 fast, code-aware, live buffer checks (needs node + cspell). Opt
                 in by adding "cspell_server" to `spell.providers.buffer`. If it

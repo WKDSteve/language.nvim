@@ -14,6 +14,7 @@ require("language.spell.@types")
 local fn = vim.fn
 local job = require("language.util.job")
 local putil = require("language.spell.providers.util")
+local project = require("language.spell.providers.project_config")
 local notify = require("lib.nvim.notify").create("[language.spell]")
 
 local M = {}
@@ -77,10 +78,10 @@ end
 
 ---Async scan of a cwd/path scope.
 ---@param scope LanguageScope
----@param _cfg LanguageSpellCfg
+---@param cfg LanguageSpellCfg
 ---@param cb fun(issues: LanguageSpellIssue[])
 ---@return Language.Job|nil
-function M.scan_async(scope, _cfg, cb)
+function M.scan_async(scope, cfg, cb)
   if not M.available() then
     cb({})
     return nil
@@ -101,6 +102,9 @@ function M.scan_async(scope, _cfg, cb)
 
   return job.run(argv, {
     cwd = base,
+    -- Tells cspell not to run code from the project's configuration. Versions up to 10.7.0 do not know the variable
+    -- and pass over it; the matching command line option would make them fail.
+    env = not project.trusted(cfg) and { CSPELL_TRUST_LEVEL = "zero" } or nil,
     timeout_ms = 30000,
     on_done = function(ok, out, err)
       -- cspell exits non-zero when it finds issues (see header), so exit

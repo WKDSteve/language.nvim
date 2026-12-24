@@ -24,6 +24,27 @@ return function(H)
   H.ok(ok_result, "and exits successfully")
   H.contains(out_result, "NVIM", "stdout is really captured")
 
+  -- `env` is added to the environment, it does not replace it.
+  local env_out
+  job.run({
+    vim.v.progpath,
+    "--clean",
+    "--headless",
+    "-c",
+    "lua io.stdout:write(tostring(vim.env.LANGUAGE_JOB_SPEC), ' ', tostring(vim.env.PATH ~= nil))",
+    "-c",
+    "qa!",
+  }, {
+    env = { LANGUAGE_JOB_SPEC = "given" },
+    on_done = function(_ok, out)
+      env_out = out
+    end,
+  })
+  vim.wait(5000, function()
+    return env_out ~= nil
+  end)
+  H.contains(env_out, "given true", "the process sees the variable and the rest")
+
   -- on_done fires exactly once even if called defensively twice — guards
   -- against a double on_exit/on_stdout race some job backends can produce.
   local calls = 0

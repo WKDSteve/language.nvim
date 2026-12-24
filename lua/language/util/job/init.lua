@@ -72,7 +72,8 @@ M._resolve_argv = resolve_argv
 
 ---Run `argv` and deliver the captured result to `on_done` exactly once.
 ---@param argv string[]                              command + arguments
----@param opts { timeout_ms?: integer, cwd?: string, stdin?: string, on_done: fun(ok: boolean, out: string, err: string) }
+---@param opts { timeout_ms?: integer, cwd?: string, env?: table<string, string>, stdin?: string, on_done: fun(ok: boolean, out: string, err: string) }
+---`env` is added to the environment of this Neovim.
 ---`stdin`, when given, is written to the process and the pipe is then closed
 ---(SEC-10: a secret the target CLI accepts on stdin never has to be an argv
 ---element, which is visible via the process list to any co-resident process).
@@ -131,7 +132,7 @@ function M.run(argv, opts)
     local spawned, proc = pcall(
       vim.system,
       argv,
-      { text = true, cwd = opts.cwd, stdin = opts.stdin },
+      { text = true, cwd = opts.cwd, env = opts.env, stdin = opts.stdin },
       function(o)
         exited = true
         -- libuv reports a process that a signal ended (the OOM killer, a crash) as code 0 plus the signal;
@@ -192,6 +193,7 @@ function M.run(argv, opts)
   local stdout, stderr = {}, {}
   local started, jid = pcall(vim.fn.jobstart, argv, {
     cwd = opts.cwd,
+    env = opts.env,
     stdin = opts.stdin and "pipe" or nil,
     stdout_buffered = true,
     stderr_buffered = true,
