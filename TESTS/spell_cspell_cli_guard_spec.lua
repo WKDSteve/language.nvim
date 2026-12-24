@@ -86,7 +86,11 @@ return function(H)
     H.contains(argv, "--exclude=**/node_modules/**", "what is not looked at is not scanned")
     H.contains(argv, "--no-cache", "a scan writes no cache file")
     H.ok(scan(project({}), true), "started with the option")
-    H.excludes(table.concat(starts[1].argv, " "), "--no-cache", "the project's cache setting counts")
+    H.excludes(
+      table.concat(starts[1].argv, " "),
+      "--no-cache",
+      "the project's cache setting counts"
+    )
     H.ok(scan(project({}), false), "started without the option")
     H.eq(starts[1].env and starts[1].env.CSPELL_TRUST_LEVEL, "zero", "cspell itself is asked too")
 
@@ -110,6 +114,32 @@ return function(H)
     if vim.uv.fs_symlink(root .. "/elsewhere", dir .. "/link", { dir = true }) then
       vim.uv.fs_symlink(dir, dir .. "/loop", { dir = true })
       H.falsy(scan(dir, false), "a linked folder is looked at, a loop ends")
+
+      -- Loops that lead back over two links end as well.
+      dir = project({ ["a/x.md"] = "", ["b/x.md"] = "" })
+      vim.uv.fs_symlink(dir .. "/b", dir .. "/a/to-b", { dir = true })
+      vim.uv.fs_symlink(dir .. "/a", dir .. "/b/to-a", { dir = true })
+      H.ok(scan(dir, false), "two folders that link to each other")
+
+      -- A folder that is left out under one name is still scanned under another.
+      dir = project({ ["a.md"] = "" })
+      vim.uv.fs_symlink(root .. "/elsewhere", dir .. "/node_modules", { dir = true })
+      vim.uv.fs_symlink(root .. "/elsewhere", dir .. "/src", { dir = true })
+      H.falsy(scan(dir, false), "a second link to a folder that is left out")
+
+      -- One file under two names: each has the imports of its own folder.
+      local import = '{ "import": ["./base.json"] }'
+      for _, order in ipairs({ { "a", "b" }, { "b", "a" } }) do
+        dir = project({
+          ["shared.json"] = import,
+          [order[1] .. "/base.json"] = "{}",
+          [order[2] .. "/base.json"] = '{ "import": ["./x.js"] }',
+        })
+        for _, name in ipairs(order) do
+          vim.uv.fs_symlink(dir .. "/shared.json", dir .. "/" .. name .. "/cspell.json")
+        end
+        H.falsy(scan(dir, false), "a linked configuration is judged where it is read")
+      end
     end
 
     -- Plain ones.
@@ -122,6 +152,10 @@ return function(H)
       ["c/cspell.jsonc"] = '{\n  // words\n  "import": [\n    "../cspell.json"\n  ],\n  "words": []\n}',
       ["d/cspell.config.toml"] = 'import = ["../cspell.json"]\nwords = ["abc"]\n',
     }, "plain configurations")
+    allowed({
+      ["a/cspell.json"] = '{ "import": ["../b/cspell.json"] }',
+      ["b/cspell.json"] = '{ "import": ["../a/cspell.json"] }',
+    }, "imports in a circle")
     allowed({ ["package.json"] = "{ not json" }, "a package.json that has nothing to do with it")
 
     for name, text in pairs({
