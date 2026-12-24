@@ -94,7 +94,9 @@ option it is therefore not started when such a file is found in the project, in
 a folder below it (`.git` and `node_modules` are left out, also of the scan) or
 in one above it, or when a plain configuration there loads code or cannot be
 judged: an `import` other than `./<file>` of a plain configuration (package
-names included), `reporters`, Yarn PnP. A warning names the file and the
+names included), `reporters`, Yarn PnP. The same goes for a web address, a
+network share or a variable in a path of the configuration, a dictionary's for
+example: cspell would open it. A warning names the file and the
 option. It is also started with `--no-cache` (cspell 5.18 or newer), so that a
 scan writes no cache file. The cspell sidecar below has no need of that.
 
