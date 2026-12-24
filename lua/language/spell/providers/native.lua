@@ -19,6 +19,7 @@ local api = vim.api
 local fn = vim.fn
 
 local split = require("language.spell.core.split")
+local putil = require("language.spell.providers.util")
 local notify = require("lib.nvim.notify").create("[language.spell]")
 
 local M = {}
@@ -444,8 +445,8 @@ local function scan_tree_async(dir, cfg, cb)
     local last = math.min(i + TREE_CHUNK, #files)
     for idx = i + 1, last do
       local abs = files[idx]
-      local buf = fn.bufnr(abs)
-      if buf > 0 and api.nvim_buf_is_valid(buf) and api.nvim_buf_is_loaded(buf) then
+      local buf = putil.bufnr_for(abs)
+      if buf and api.nvim_buf_is_loaded(buf) then
         -- Open in this session: use live content (reflects unsaved edits).
         if scannable(buf, cfg) then
           collect_buf_range(buf, 1, api.nvim_buf_line_count(buf), out, cfg)

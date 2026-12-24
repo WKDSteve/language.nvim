@@ -31,10 +31,27 @@ end
 ---@return integer|nil
 function M.bufnr_for(path)
   local buf = fn.bufnr(path)
-  if buf > 0 and api.nvim_buf_is_valid(buf) then
+  if buf <= 0 or not api.nvim_buf_is_valid(buf) then
+    return nil
+  end
+  -- `bufnr()` takes the name as a pattern: without a buffer for `a.md` it answers with the one of `a.md.bak`, whose
+  -- text a correction would then change.
+  local function key(name)
+    name = vim.fs.normalize(name)
+    return fn.has("win32") == 1 and name:lower() or name
+  end
+  local want = key(path)
+  if key(api.nvim_buf_get_name(buf)) == want then
     return buf
   end
-  return nil
+  for _, b in ipairs(api.nvim_list_bufs()) do
+    if key(api.nvim_buf_get_name(b)) == want then
+      return b
+    end
+  end
+  -- Another spelling of the same file (a link).
+  local real = vim.uv.fs_realpath(path)
+  return real and real == vim.uv.fs_realpath(api.nvim_buf_get_name(buf)) and buf or nil
 end
 
 return M
