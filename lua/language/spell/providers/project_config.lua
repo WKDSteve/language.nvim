@@ -69,6 +69,8 @@ for _, prefix in ipairs({ "", ".config/" }) do
   end
 end
 
+M.CSPELL_DATA, M.CSPELL_CODE = CSPELL_DATA, CSPELL_CODE
+
 ---@type table<string, { [1]: string, [2]: string, [3]: boolean }|false>  per folder: live scans ask on every change
 local cspell_seen = {}
 

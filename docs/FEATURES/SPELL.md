@@ -88,12 +88,16 @@ of a project that has one says so. With the option they count, except
 `regex`. A scan never changes a file: if the configuration asks for that,
 codespell runs without it and it is reported.
 
-`cspell` is asked not to run a project's JavaScript/TypeScript configuration
-unless the option is set (`CSPELL_TRUST_LEVEL`), but the command line tool up
-to 10.7.0 does not know that request and runs such a configuration. The cspell
-sidecar below does not.
+The cspell command line tool runs a project's JavaScript/TypeScript
+configuration (up to 10.7.0 without a way to turn that off). Without the
+option it is therefore not started when such a file is found in the project, in
+a folder below it (`.git` and `node_modules` are left out, also of the scan) or
+in one above it, or when a plain configuration there loads code or cannot be
+judged: an `import` other than `./<file>` of a plain configuration (package
+names included), `reporters`, Yarn PnP. A warning names the file and the
+option. The cspell sidecar below has no need of that.
 
-- **Module:** `spell/providers/{typos,cspell,codespell,project_config,util}.lua`, `spell/core/collect.lua`
+- **Module:** `spell/providers/{typos,cspell,cspell_guard,codespell,project_config,util}.lua`, `spell/core/collect.lua`
 - **Config:** `opts.spell.providers.cwd` (list of provider names), `opts.spell.providers.trust_project_config` (default `false`)
 
 ## cspell sidecar (persistent Node process)

@@ -15,6 +15,7 @@ local fn = vim.fn
 local job = require("language.util.job")
 local putil = require("language.spell.providers.util")
 local project = require("language.spell.providers.project_config")
+local guard = require("language.spell.providers.cspell_guard")
 local notify = require("lib.nvim.notify").create("[language.spell]")
 
 local M = {}
@@ -76,35 +77,16 @@ function M.parse(out, base)
   return issues
 end
 
----Async scan of a cwd/path scope.
----@param scope LanguageScope
----@param cfg LanguageSpellCfg
+---Start cspell and deliver its findings.
+---@param argv string[]
+---@param base string|nil
+---@param env table<string, string>|nil
 ---@param cb fun(issues: LanguageSpellIssue[])
----@return Language.Job|nil
-function M.scan_async(scope, cfg, cb)
-  if not M.available() then
-    cb({})
-    return nil
-  end
-
-  local flags = { "--no-color", "--no-summary", "--no-progress" }
-  local base, argv
-  if scope.kind == "path" and scope.path then
-    if fn.isdirectory(scope.path) == 1 then
-      base, argv = scope.path, { "cspell", "lint", "**" }
-    else
-      base, argv = nil, { "cspell", "lint", scope.path }
-    end
-  else
-    base, argv = fn.getcwd(), { "cspell", "lint", "**" }
-  end
-  vim.list_extend(argv, flags)
-
+---@return Language.Job
+local function run(argv, base, env, cb)
   return job.run(argv, {
     cwd = base,
-    -- Tells cspell not to run code from the project's configuration. Versions up to 10.7.0 do not know the variable
-    -- and pass over it; the matching command line option would make them fail.
-    env = not project.trusted(cfg) and { CSPELL_TRUST_LEVEL = "zero" } or nil,
+    env = env,
     timeout_ms = 30000,
     on_done = function(ok, out, err)
       -- cspell exits non-zero when it finds issues (see header), so exit
@@ -123,6 +105,67 @@ function M.scan_async(scope, cfg, cb)
       cb(M.parse(out or "", base))
     end,
   })
+end
+
+---Async scan of a cwd/path scope.
+---@param scope LanguageScope
+---@param cfg LanguageSpellCfg
+---@param cb fun(issues: LanguageSpellIssue[])
+---@return Language.Job|nil
+function M.scan_async(scope, cfg, cb)
+  if not M.available() then
+    cb({})
+    return nil
+  end
+
+  local trusted = project.trusted(cfg)
+  local argv = { "cspell", "lint", "**", "--no-color", "--no-summary", "--no-progress" }
+  local base ---@type string|nil
+  local from, below = { fn.getcwd() }, nil ---@type string[], string|nil
+  if scope.kind == "path" and scope.path and fn.isdirectory(scope.path) == 0 then
+    argv[3] = scope.path
+    from[2] = vim.fs.dirname(vim.fs.normalize(fn.fnamemodify(scope.path, ":p")))
+  else
+    base = scope.kind == "path" and scope.path or fn.getcwd()
+    below = vim.fs.normalize(fn.fnamemodify(base, ":p"))
+    from = { below }
+  end
+
+  if trusted then
+    return run(argv, base, nil, cb)
+  end
+  vim.list_extend(argv, guard.EXCLUDE)
+
+  ---@type Language.Job|nil
+  local current
+  local cancelled = false
+  local looking = guard.check(from, below, function(path, why)
+    if path then
+      notify.warn(
+        ("cspell not started because of %s: %s; spell.providers.trust_project_config = true lets it run"):format(
+          fn.fnamemodify(path, ":~"),
+          why
+        )
+      )
+      cb({})
+      return
+    end
+    -- Asks cspell itself not to run code from the configuration; versions up to 10.7.0 pass over the variable, and
+    -- the matching command line option would make them fail (see `cspell_guard`).
+    current = run(argv, base, { CSPELL_TRUST_LEVEL = "zero" }, cb)
+    if cancelled and current then
+      current.cancel()
+    end
+  end)
+  return {
+    cancel = function()
+      cancelled = true
+      looking.cancel()
+      if current then
+        current.cancel()
+      end
+    end,
+  }
 end
 
 return M

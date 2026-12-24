@@ -1,0 +1,201 @@
+-- TESTS/spell_cspell_cli_guard_spec.lua — the cspell command line tool is only started without
+-- `spell.providers.trust_project_config` where no configuration lets it run code. The start is recorded, not made.
+
+return function(H)
+  local root, cleanup = H.fixture("cspell-cli-guard")
+  local mods = {
+    "language.util.job",
+    "language.spell.providers.cspell",
+    "language.spell.providers.cspell_guard",
+  }
+  local loaded = {}
+  for _, name in ipairs(mods) do
+    loaded[name] = package.loaded[name]
+    package.loaded[name] = nil
+  end
+  local starts = {}
+  package.loaded["language.util.job"] = {
+    run = function(argv, opts)
+      starts[#starts + 1] = { argv = argv, env = opts.env }
+      opts.on_done(true, "", "")
+      return { cancel = function() end }
+    end,
+  }
+  local executable, notify, said = vim.fn.executable, vim.notify, {}
+  vim.fn.executable = function()
+    return 1
+  end
+  vim.notify = function(msg)
+    said[#said + 1] = tostring(msg)
+  end
+  local cspell = require("language.spell.providers.cspell")
+
+  local count = 0
+  ---@param files table<string, string>  path below the project = its text
+  ---@return string dir
+  local function project(files)
+    count = count + 1
+    local dir = root .. "/p" .. count
+    vim.fn.mkdir(dir, "p")
+    for name, text in pairs(files) do
+      vim.fn.mkdir(vim.fs.dirname(dir .. "/" .. name), "p")
+      local file = assert(io.open(dir .. "/" .. name, "wb"))
+      file:write(text)
+      file:close()
+    end
+    return dir
+  end
+
+  ---@return boolean started
+  local function scan(path, trust)
+    starts, said = {}, {}
+    local done
+    cspell.scan_async(
+      { kind = "path", path = path },
+      { providers = { trust_project_config = trust } },
+      function()
+        done = true
+      end
+    )
+    vim.wait(20000, function()
+      return done
+    end, 5)
+    H.ok(done, "the scan of " .. path .. " ends")
+    return #starts == 1
+  end
+
+  local function refused(files, named, what)
+    local dir = project(files)
+    H.falsy(scan(dir, false), what .. ": not started")
+    H.eq(#said, 1, what .. ": said")
+    H.contains(said[1], named, what .. ": with the file")
+    H.contains(said[1], "spell.providers.trust_project_config", what .. ": and the option")
+    H.ok(scan(dir, true), what .. ": started with the option")
+    H.eq(#said, 0, what .. ": nothing to say then")
+    return dir
+  end
+
+  local function allowed(files, what)
+    H.ok(scan(project(files), false), what .. ": started")
+    H.eq(#said, 0, what .. ": nothing said")
+  end
+
+  local ok, err = pcall(function()
+    allowed({ ["a.md"] = "text" }, "no configuration")
+    local argv = table.concat(starts[1].argv, " ")
+    H.contains(argv, "--exclude=**/node_modules/**", "what is not looked at is not scanned")
+    H.eq(starts[1].env and starts[1].env.CSPELL_TRUST_LEVEL, "zero", "cspell itself is asked too")
+
+    -- A file cspell would run: in the project, below it, above it.
+    refused({ ["cspell.config.js"] = "" }, "cspell.config.js", "in the project")
+    refused({ [".cspell.config.mts"] = "" }, ".cspell.config.mts", "TypeScript")
+    refused({ ["a/b/.config/cspell.config.cjs"] = "" }, "cspell.config.cjs", "below")
+    local dir = project({ ["cspell.config.mjs"] = "", ["sub/deep/a.md"] = "" })
+    H.falsy(scan(dir .. "/sub/deep", false), "above: not started")
+    H.contains(said[1], "cspell.config.mjs", "above: with the file")
+    H.falsy(scan(dir .. "/sub/deep/a.md", false), "a single file: not started")
+    allowed({
+      ["node_modules/x/cspell.config.js"] = "",
+      ["a/node_modules/x/cspell.config.js"] = "",
+      [".git/cspell.config.js"] = "",
+      ["src/cspell.test.js"] = "",
+    }, "node_modules, .git and other names")
+    vim.fn.mkdir(root .. "/elsewhere", "p")
+    vim.fn.writefile({ "" }, root .. "/elsewhere/cspell.config.js")
+    dir = project({ ["a.md"] = "" })
+    if vim.uv.fs_symlink(root .. "/elsewhere", dir .. "/link", { dir = true }) then
+      vim.uv.fs_symlink(dir, dir .. "/loop", { dir = true })
+      H.falsy(scan(dir, false), "a linked folder is looked at, a loop ends")
+    end
+
+    -- Plain ones.
+    allowed({
+      ["cspell.json"] = '{ "words": ["import"], "import": ["./more/base.json"], "usePnP": false }',
+      ["more/base.json"] = '{ "import": [] }',
+      ["package.json"] = '{ "name": "x", "import": "y", "reporters": ["z"] }',
+      ["a/cspell.yaml"] = "# import\nimport:\n  - ../cspell.json\nwords:\n  - abc\n",
+      ["b/cspell.yml"] = "import: ['../cspell.json']\r\nwords: [abc]\r\n",
+      ["c/cspell.jsonc"] = '{\n  // words\n  "import": [\n    "../cspell.json"\n  ],\n  "words": []\n}',
+      ["d/cspell.config.toml"] = 'import = ["../cspell.json"]\nwords = ["abc"]\n',
+    }, "plain configurations")
+    allowed({ ["package.json"] = "{ not json" }, "a package.json that has nothing to do with it")
+
+    for name, text in pairs({
+      ["cspell.json"] = {
+        '{ "import": ["./x.js"] }',
+        '{ "import": "./x.js" }',
+        '{ "\\u0069mport": ["./x.js"] }',
+        '{ "import": ["some-package"] }',
+        '{ "import": ["./gone.json"] }',
+        '{ "import": ["./nested.json"] }',
+        '{ "overrides": [{ "import": ["./x.js"] }] }',
+        '{ "reporters": ["./x.js"] }',
+        '{ "usePnP": true }',
+        '{ "pnpFiles": [".pnp.cjs"] }',
+        '{ /* c */ "import" /* c */ : ["./x.js"] }',
+      },
+      ["package.json"] = {
+        '{ "cspell": { "import": ["./x.js"] } }',
+        '{ "cspell": { "import": ["./x.js"] }, }',
+      },
+      ["cspell.yaml"] = {
+        "import: ./x.js",
+        "import:\n  - ./x.js",
+        "import:\n  - ./fine.json\n  # more\n  - ./x.js",
+        "import:\n  - ./fine.json\n    x.js\n",
+        "import: ./fine.json\n  x.js\n",
+        "? import\n: ./x.js",
+        '"\\x69mport": ./x.js',
+        "words: &w ./x.js\nimport: *w",
+        "{ import: [./x.js] }",
+        "reporters:\n  - ./x.js",
+        "words: []\rimport: ./x.js",
+      },
+      ["cspell.config.toml"] = { 'import = ["./x.js"]', "usePnP = true" },
+    }) do
+      for _, one in ipairs(text) do
+        refused({
+          [name] = one,
+          ["x.js"] = "",
+          ["fine.json"] = "{}",
+          ["nested.json"] = '{ "import": ["./x.js"] }',
+        }, name, name .. " with " .. one)
+      end
+    end
+    dir = project({ ["x.js"] = "" })
+    if vim.uv.fs_symlink(dir .. "/x.js", dir .. "/cspell.json") then
+      H.falsy(scan(dir, false), "a link to code is not judged by its name")
+    end
+    allowed({ ["cspell.yaml/a.md"] = "" }, "a folder of that name")
+
+    -- Too deep to look through.
+    local guard = require("language.spell.providers.cspell_guard")
+    guard.MAX_DEPTH = 2
+    refused({ ["a/b/c/d/e.md"] = "" }, "a/b/c", "nested too deeply")
+    guard.MAX_DEPTH = 20
+
+    -- Cancelled while it looks: neither a start nor an answer.
+    guard.STEP_MS = 0
+    starts = {}
+    local answered = false
+    local scanning = cspell.scan_async(
+      { kind = "path", path = project({ ["a/b/c/d.md"] = "" }) },
+      {},
+      function()
+        answered = true
+      end
+    )
+    scanning.cancel()
+    vim.wait(100)
+    H.eq(#starts, 0, "cancelled: not started")
+    H.falsy(answered, "cancelled: not answered")
+  end)
+
+  vim.notify = notify
+  vim.fn.executable = executable
+  for _, name in ipairs(mods) do
+    package.loaded[name] = loaded[name]
+  end
+  cleanup()
+  H.ok(ok, tostring(err))
+end
