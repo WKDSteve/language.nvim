@@ -213,6 +213,61 @@ return function(H)
       )
     end)
 
+    -- ---------------------------------------------------- a new buffer: in the window that was asked in, or beside it
+    for _, layout in ipairs({ "buffer", "split", "vsplit", "tab" }) do
+      local function ask(translate, how)
+        local buf = buffer(ORIGINAL)
+        ask_in(buf)
+        entries[how](translate, buf, layout)
+        return buf
+      end
+      for _, how in ipairs({ "lines", "region" }) do
+        local what = how .. " " .. layout
+
+        case(function(translate)
+          local buf = ask(translate, how)
+          leave()
+          local wins, tabs = #api.nvim_list_wins(), #api.nvim_list_tabpages()
+          answer()
+          undisturbed(what)
+          H.eq(#api.nvim_list_tabpages(), tabs + (layout == "tab" and 1 or 0), what .. ": tabs")
+          H.eq(#api.nvim_list_wins(), wins + (layout == "buffer" and 0 or 1), what .. ": windows")
+          if layout == "buffer" then
+            H.eq(text(api.nvim_win_get_buf(asked_win)), "SAME", what .. ": where it was asked for")
+          else
+            H.eq(api.nvim_win_get_buf(asked_win), buf, what .. ": the source stays beside it")
+          end
+        end)
+
+        case(function(translate)
+          ask(translate, how)
+          leave()
+          api.nvim_win_close(asked_win, true)
+          answer()
+          undisturbed(what .. ", window closed")
+          H.eq(text(named_buffer(what)), "SAME", what .. ": the translation waits in a buffer")
+        end)
+
+        case(function(translate)
+          ask(translate, how)
+          answer()
+          H.eq(text(0), "SAME", what .. ": who stayed gets it, with the focus")
+          H.eq(#notes, 0, what .. ": and no message")
+        end)
+      end
+    end
+    case(function(translate)
+      local buf = buffer(ORIGINAL)
+      ask_in(buf)
+      entries.lines(translate, buf, "buffer")
+      leave()
+      local later = buffer({ "opened later" })
+      api.nvim_win_set_buf(asked_win, later)
+      answer()
+      H.eq(api.nvim_win_get_buf(asked_win), later, "buffer: what the window shows by now stays")
+      H.eq(text(named_buffer("buffer")), "SAME", "buffer: the translation waits")
+    end)
+
     -- ---------------------------------------------------- the language picker of the operator and the visual keys
     local real_kit = package.loaded["ui.kit"]
     local kit_ok, kit_err = pcall(function()

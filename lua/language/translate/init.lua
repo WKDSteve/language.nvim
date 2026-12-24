@@ -43,6 +43,12 @@ local function cancel_active()
 end
 
 ---@internal
+---@return Language.Translate.Asked
+local function asked_here()
+  return { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf() }
+end
+
+---@internal
 ---Hold a span while the engine works. It moves along with edits around it; the returned function lets go of it and
 ---says where it is by now, or nil when it was changed or deleted, or the buffer was read again.
 ---@param bufnr integer
@@ -119,6 +125,7 @@ function M.run_region(target, opts)
 
   cancel_active()
   local mode = opts.output or c.default_output or "popup"
+  local asked = asked_here()
   local release = (mode == "replace" or mode == "insert")
     and hold_span(bufnr, { opts.sr, opts.sc }, { opts.er, opts.ec })
 
@@ -146,6 +153,7 @@ function M.run_region(target, opts)
         s = (at and at[1] or opts.sr) + 1,
         e = (at and at[3] or opts.er) + 1,
         target = target,
+        asked = asked,
       })
     end
     require("language.translate.history").record({ input = lines, output = result, target = target })
@@ -185,6 +193,7 @@ end
 local function translate_range(provider, bufnr, s, e, target, mode)
   local lines = api.nvim_buf_get_lines(bufnr, s - 1, e, false)
   local dedented, indents = indent.strip(lines)
+  local asked = asked_here()
   local release = (mode == "replace" or mode == "insert") and hold_lines(bufnr, s, e)
   local jobref
   jobref = provider.translate(dedented, target, nil, cfg(), function(ok, result)
@@ -202,7 +211,11 @@ local function translate_range(provider, bufnr, s, e, target, mode)
       keep(bufnr, result)
       return
     end
-    output.apply(mode, result, { bufnr = bufnr, s = first, e = last, target = target })
+    output.apply(
+      mode,
+      result,
+      { bufnr = bufnr, s = first, e = last, target = target, asked = asked }
+    )
     require("language.translate.history").record({ input = lines, output = result, target = target })
   end)
   if jobref then
@@ -225,6 +238,7 @@ local function translate_subtitle(provider, bufnr, s, e, target, mode, kind)
   local subtitle = require("language.translate.subtitle")
   local all = api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local lines = api.nvim_buf_get_lines(bufnr, s - 1, e, false)
+  local asked = asked_here()
   local release = (mode == "replace" or mode == "insert") and hold_lines(bufnr, s, e)
   local jobref = subtitle.translate(provider, all, kind, target, cfg(), function(ok, result, info)
     local first, last = s, e ---@type integer|nil, integer|nil
@@ -253,7 +267,11 @@ local function translate_subtitle(provider, bufnr, s, e, target, mode, kind)
         )
       )
     end
-    output.apply(mode, result, { bufnr = bufnr, s = first, e = last, target = target })
+    output.apply(
+      mode,
+      result,
+      { bufnr = bufnr, s = first, e = last, target = target, asked = asked }
+    )
     require("language.translate.history").record({ input = lines, output = result, target = target })
   end, { s = s, e = e })
   if jobref then
