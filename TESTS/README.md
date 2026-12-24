@@ -40,7 +40,9 @@ functionalities that start a process; `testing perf` measures those starts
 through the sheets. The network and the CLIs that are not on every machine
 (Google, Datamuse, typos, a global cspell) are answered by
 `fixtures/respond.lua`, wired in by `fixtures/stand_ins.lua`; the ZIP tools,
-node and the cspell sidecar script run for real.
+node and the cspell sidecar script run for real. `translate-clipboard-x11`
+needs Xvfb and xclip: it copies on an X server of its own, never on your
+clipboard, and is a reported skip without them.
 
 ```
 testing sheets run --all                     # every sheet
