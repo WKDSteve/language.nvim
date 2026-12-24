@@ -40,8 +40,20 @@ local function signature(bufnr, cfg)
   local ok, spelllang = pcall(function()
     return vim.bo[bufnr].spelllang
   end)
+  -- The word lists themselves: `zg` changes a file, not the buffer.
+  local files = {}
+  local ok_file, spellfile = pcall(function()
+    return vim.bo[bufnr].spellfile
+  end)
+  for file in (ok_file and spellfile or ""):gmatch("[^,]+") do
+    local stat = vim.uv.fs_stat(file)
+    files[#files + 1] = stat
+        and ("%s:%d:%d.%d"):format(file, stat.size, stat.mtime.sec, stat.mtime.nsec)
+      or file
+  end
   return table.concat({
     ok and spelllang or "",
+    table.concat(files, ","),
     tostring(ws.enable),
     tostring(ws.min_length),
     tostring(regions.skip_urls),
@@ -90,6 +102,12 @@ end
 ---@return nil
 function M.invalidate(bufnr)
   store[bufnr] = nil
+end
+
+---Drop every entry: a word was added to a list that no signature sees (the session word list).
+---@return nil
+function M.clear()
+  store = {}
 end
 
 return M
