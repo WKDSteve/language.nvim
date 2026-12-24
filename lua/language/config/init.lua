@@ -56,6 +56,11 @@ local cfg = require("lib.lua.config").new(defaults, {
         return ms == nil or (type(ms) == "number" and ms > 0 and ms % 1 == 0)
       end, "a whole number of milliseconds above 0")
     end
+    -- The keys of the translate window: a table per action, or a switch for all of them.
+    local window_keys = vim.tbl_get(opts, "translate", "keymaps", "window")
+    if window_keys ~= nil then
+      vim.validate("opts.translate.keymaps.window", window_keys, { "table", "boolean" })
+    end
     -- `keymaps = false` / `true` is the agreed boolean spelling of the switch
     -- group (`{ enable = false }`); anything else keeps the default.
     if opts.keymaps ~= nil then
@@ -103,6 +108,23 @@ local cfg = require("lib.lua.config").new(defaults, {
   end,
 })
 
+--- Two actions of the translate window on one key: the window binds them in a fixed order and the later one wins. Said
+--- at `setup()`, not found out in the window. The keys stay as set.
+---@return nil
+local function warn_key_conflicts()
+  local window_keys = require("language.translate.window_keys")
+  local keys = (cfg.get().translate.keymaps or {}).window
+  for _, conflict in ipairs(window_keys.conflicts(keys)) do
+    local who = table.concat(conflict.actions, ", ")
+    local order = table.concat(window_keys.ORDER, ", ")
+    local text =
+      "setup(): translate.keymaps.window: %s share the key %s; only the one bound last works (order: %s)"
+    require("lib.nvim.notify")
+      .create("[language]")
+      .warn(text:format(who, conflict.key, order) .. " -- give one of them another key, or false")
+  end
+end
+
 ---Set the options over the defaults. Every call starts from the defaults.
 ---@param opts LanguageOpts|nil
 ---@return nil
@@ -110,6 +132,7 @@ function M.setup(opts)
   -- A wrong shape fails here with the option's name, not deep inside the merge.
   vim.validate("opts", opts, "table", true)
   cfg.setup(opts)
+  warn_key_conflicts()
 end
 
 ---Return the active configuration.

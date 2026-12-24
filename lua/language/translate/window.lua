@@ -6,8 +6,9 @@
 --- the output. Idea from pantran.nvim.
 ---
 --- Actions are NORMAL-mode keys (press <Esc> first) so insert-mode typing keeps
---- its native keys: <C-l> retarget, <C-r> reverse/round-trip, <C-h> history,
---- <C-y> copy. Close with q / <Esc> (normal) or <C-c> (insert).
+--- its native keys. By default: <C-l> retarget, <C-r> reverse/round-trip,
+--- <C-h> history, <C-y> copy; close with q / <Esc> (normal) or <C-c> (insert).
+--- `translate.keymaps.window` changes or switches off each of them.
 
 local api = vim.api
 
@@ -202,6 +203,60 @@ function M.history()
 end
 
 ---@internal
+---Copy the translation to the clipboard and record it in the history.
+---@return nil
+local function copy()
+  local input = api.nvim_buf_get_lines(state.input_buf, 0, -1, false)
+  local out = api.nvim_buf_get_lines(state.output_buf, 0, -1, false)
+  local text = table.concat(out, "\n")
+  if state.message or text == "" then
+    require("lib.nvim.notify").create("[language.translate]").warn("No translation to copy yet")
+    return
+  end
+  pcall(vim.fn.setreg, "+", text)
+  pcall(vim.fn.setreg, '"', text)
+  require("language.translate.history").record({
+    input = input,
+    output = out,
+    target = state.target,
+  })
+  require("lib.nvim.notify").create("[language.translate]").info("Translation copied")
+end
+
+---@internal
+---Bind the window's keys (`translate.keymaps.window`) on the input buffer.
+---@param buf integer
+---@return nil
+local function bind_keys(buf)
+  local spec = require("language.translate.window_keys")
+  local run = {
+    close = { M.close, "Close the translate window" },
+    close_insert = { M.close, "Close the translate window" },
+    retarget = { pick_retarget, "Change the target language" },
+    reverse = { M.reverse, "Use the translation as the new input" },
+    history = { M.history, "Open the translation history" },
+    copy = { copy, "Copy the translation" },
+  }
+  local actions = {}
+  for name, def in pairs(run) do
+    actions[name] = {
+      default = require("language.config.DEFAULTS").translate.keymaps.window[name],
+      mode = spec.MODES[name],
+      rhs = def[1],
+      desc = def[2],
+      opts = { nowait = true, silent = true },
+    }
+  end
+  local user = (cfg().keymaps or {}).window
+  require("lib.nvim.bindings.keymap").register(
+    "language",
+    { order = spec.ORDER, actions = actions },
+    user,
+    { buffer = buf, surface = "translate_window" }
+  )
+end
+
+---@internal
 ---Create the two floating windows for `target`, prefilled with `source_lines`.
 ---@param target string
 ---@param source_lines string[]|nil
@@ -245,32 +300,7 @@ local function launch(target, source_lines)
     zindex = 51,
   })
 
-  -- Actions live in NORMAL mode so insert-mode typing keeps its native keys
-  -- (backspace <C-h>, register <C-r>, …). Press <Esc> first, then the action.
-  local mo = { buffer = state.input_buf, nowait = true, silent = true }
-  vim.keymap.set("n", "q", M.close, mo)
-  vim.keymap.set("n", "<Esc>", M.close, mo)
-  vim.keymap.set("i", "<C-c>", M.close, mo)
-  vim.keymap.set("n", "<C-l>", pick_retarget, mo)
-  vim.keymap.set("n", "<C-r>", M.reverse, mo)
-  vim.keymap.set("n", "<C-h>", M.history, mo)
-  vim.keymap.set("n", "<C-y>", function()
-    local input = api.nvim_buf_get_lines(state.input_buf, 0, -1, false)
-    local out = api.nvim_buf_get_lines(state.output_buf, 0, -1, false)
-    local text = table.concat(out, "\n")
-    if state.message or text == "" then
-      require("lib.nvim.notify").create("[language.translate]").warn("No translation to copy yet")
-      return
-    end
-    pcall(vim.fn.setreg, "+", text)
-    pcall(vim.fn.setreg, '"', text)
-    require("language.translate.history").record({
-      input = input,
-      output = out,
-      target = state.target,
-    })
-    require("lib.nvim.notify").create("[language.translate]").info("Translation copied")
-  end, mo)
+  bind_keys(state.input_buf)
 
   -- Cleared through lib rather than nvim_create_augroup: `group(name, true)`
   -- drops the previous window's records along with its autocmds, so re-opening

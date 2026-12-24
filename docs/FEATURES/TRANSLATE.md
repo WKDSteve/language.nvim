@@ -618,6 +618,9 @@ current translation to the input and picks a new target (round-trip/
 reverse translation). `q`/`<Esc>`/`<C-c>` closes it. Prefilled from a
 range/selection when given one (`:'<,'>Translate! DE`).
 
+These are the default keys; `translate.keymaps.window` moves or switches off
+each one (see [BINDINGS](../BINDINGS.md#keys-in-the-translate-window)).
+
 - **Module:** `translate/window.lua`
 - **Usercmds:** `:Translate!` — [user commands](../BINDINGS.md#user-commands)
 

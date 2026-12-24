@@ -294,3 +294,12 @@ return {}
 ---@field operator? string|string[]|false  # `<lhs>{motion}` translates the moved-over text
 ---@field visual?   string|string[]|false  # translate the visual selection
 ---@field to?       table<string, string|string[]|false>  # e.g. `{ EN = "<leader>te" }`
+---@field window?   LanguageTranslateWindowKeys|false  # keys inside `:Translate!`; false binds none
+
+---@class LanguageTranslateWindowKeys
+---@field close?        string|string[]|false  # normal mode (default q, <Esc>)
+---@field close_insert? string|string[]|false  # insert mode (default <C-c>)
+---@field retarget?     string|string[]|false  # default <C-l>
+---@field reverse?      string|string[]|false  # default <C-r>
+---@field history?      string|string[]|false  # default <C-h>
+---@field copy?         string|string[]|false  # default <C-y>

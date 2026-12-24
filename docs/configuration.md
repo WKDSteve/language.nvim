@@ -74,7 +74,13 @@ require("language").setup({
     -- Opt-in motion/visual keymaps (off by default, to avoid claiming keys):
     --   operator: <lhs>{motion} translates the text object (e.g. gtrip)
     --   visual:   <lhs> translates the selection
-    keymaps = { operator = false, visual = false },
+    keymaps = {
+      operator = false,
+      visual = false,
+      -- keys inside `:Translate!`; per action a key, a list or false (window = false: none)
+      window = { close = { "q", "<Esc>" }, close_insert = "<C-c>", retarget = "<C-l>",
+                 reverse = "<C-r>", history = "<C-h>", copy = "<C-y>" },
+    },
     -- custom = { cmd = function(lines, target) return { "trans", "-b", ... } end,
     --           parse = function(out) return vim.split(out, "\n") end,
     --           max_bytes = nil },  -- raise the block budget if cmd does not put the text in argv

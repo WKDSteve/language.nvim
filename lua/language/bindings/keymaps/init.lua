@@ -136,7 +136,7 @@ function M.setup(cfg, which_key)
   -- holding the whole table: that is what makes each of them separately
   -- reportable and separately overridable.
   ---@type table<string, string|string[]|false>
-  local translate_user = omit(tk, { "to" })
+  local translate_user = omit(tk, { "to", "window" })
   for lang, lhs in pairs(tk.to or {}) do
     if type(lang) == "string" then
       local name = "to_" .. lang
