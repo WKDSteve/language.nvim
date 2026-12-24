@@ -7,7 +7,7 @@ return function(H)
   local body
   ---@diagnostic disable-next-line: duplicate-set-field
   vim.system = function(_, _, on_exit)
-    on_exit({ code = 0, signal = 0, stdout = body, stderr = "" })
+    on_exit({ code = 0, signal = 0, stdout = "HTTP/1.1 200 OK\r\n\r\n" .. body, stderr = "" })
     return { kill = function() end }
   end
   local function ask()
