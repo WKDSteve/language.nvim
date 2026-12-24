@@ -22,6 +22,11 @@ local M = {}
 M.name = "cspell"
 M.supports = { buffer = true, cwd = false, grammar = false }
 
+---@internal
+---How long the sidecar may take to load cspell-lib until its ready line (ms); usually it is well below a second.
+---@type integer
+M.START_TIMEOUT_MS = 20000
+
 ---@class Language.CspellServerState
 local state = {
   jid = nil, ---@type integer|nil
@@ -36,6 +41,7 @@ local state = {
   next_id = 0,
   pending = {}, ---@type table<integer, fun(issues: LanguageSpellIssue[])>
   start_cbs = {}, ---@type fun(ok: boolean)[]
+  start_timer = nil, ---@type table|nil  running while the ready line is awaited
   resolve_cbs = {}, ---@type fun(ok: boolean)[]
   stdout_buf = "",
 }
@@ -116,6 +122,11 @@ local function flush_start(ok)
   local cbs = state.start_cbs
   state.start_cbs = {}
   state.starting = false
+  if state.start_timer then
+    state.start_timer:stop()
+    state.start_timer:close()
+    state.start_timer = nil
+  end
   for _, c in ipairs(cbs) do
     c(ok)
   end
@@ -134,6 +145,9 @@ local function handle_line(line)
     return
   end
   if msg.ready then
+    if state.failed then
+      return -- too late, it is being stopped
+    end
     state.ready = true
     flush_start(true)
     return
@@ -280,6 +294,23 @@ local function ensure_started(cfg, cb)
     end
     state.jid = jid
     register_exit_hook()
+    -- A sidecar that hangs while loading would leave every waiting check (and the review panel) without an answer.
+    state.start_timer = vim.uv.new_timer()
+    if state.start_timer then
+      state.start_timer:start(
+        M.START_TIMEOUT_MS,
+        0,
+        vim.schedule_wrap(function()
+          if not state.starting then
+            return
+          end
+          state.failed = true
+          pcall(fn.jobstop, jid)
+          warn_once("cspell server: not ready in time -- showing results from other providers only")
+          flush_start(false)
+        end)
+      )
+    end
     -- `flush_start(true)` fires when the {ready:true} line arrives (on_stdout).
   end)
 end
