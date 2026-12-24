@@ -80,8 +80,16 @@ native walker when configured: `typos`, `cspell`, or `codespell`, each
 dispatched async through a shared collection layer (a single process across
 the whole tree rather than per-file).
 
-- **Module:** `spell/providers/{typos,cspell,codespell,util}.lua`, `spell/core/collect.lua`
-- **Config:** `opts.spell.providers.cwd` (list of provider names)
+The configuration of the checked project does not count unless
+`opts.spell.providers.trust_project_config` is `true`. codespell is then
+started outside the project, so `.codespellrc`, `setup.cfg` and
+`pyproject.toml` (their ignore words included) have no effect; the first scan
+of a project that has one says so. With the option they count, except
+`regex`. A scan never changes a file: if the configuration asks for that,
+codespell runs without it and it is reported.
+
+- **Module:** `spell/providers/{typos,cspell,codespell,project_config,util}.lua`, `spell/core/collect.lua`
+- **Config:** `opts.spell.providers.cwd` (list of provider names), `opts.spell.providers.trust_project_config` (default `false`)
 
 ## cspell sidecar (persistent Node process)
 

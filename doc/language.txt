@@ -303,6 +303,13 @@ or `spell.max_file_lines`.
     told apart by producing no output at all rather than by its exit code;
     that case is reported via notify instead of showing as a clean 0-issue
     scan.
+    Without `spell.providers.trust_project_config` (default false) codespell
+    is started outside the project and uses none of its configuration
+    (`.codespellrc`, `setup.cfg`, `pyproject.toml`), its ignore words
+    included; the first scan of such a project says so. With the option the
+    configuration counts, except its `regex`; a scan never changes a file: if
+    the configuration asks for that, codespell runs without it and it is
+    reported.
     cspell_server  a persistent Node sidecar that keeps cspell-lib loaded, for
                 fast, code-aware, live buffer checks (needs node + cspell). Opt
                 in by adding "cspell_server" to `spell.providers.buffer`. If it
@@ -576,6 +583,7 @@ Defaults (abridged; see lua/language/config/DEFAULTS.lua): >lua
           buffer = { "native", "lsp" },
           cwd    = { "typos", "native" },
           lsp    = { enable = true, servers = { "harper_ls", "ltex" } },
+          trust_project_config = false,  -- see |language-spell-providers|
           custom = nil,  -- { cmd = fun(scope,cfg)->argv, parse = fun(out,base)->issues }
         },
         filetypes = { "markdown","text","gitcommit","tex","rst","asciidoc","help" },

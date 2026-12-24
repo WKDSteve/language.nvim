@@ -6,6 +6,11 @@
 --- cwd/path scopes when configured. codespell exits non-zero when it finds
 --- typos, so the exit code is ignored and stdout is parsed. Common vendor
 --- directories are skipped.
+---
+--- codespell reads the configuration of the folder it is started in, and any
+--- of its options can stand there. It is therefore started in an empty folder
+--- unless `spell.providers.trust_project_config` is set, and a scan never
+--- changes a file either way (see `KEEP_FILES`).
 
 require("language.@types")
 require("language.spell.@types")
@@ -13,6 +18,7 @@ require("language.spell.@types")
 local fn = vim.fn
 local job = require("language.util.job")
 local putil = require("language.spell.providers.util")
+local project = require("language.spell.providers.project_config")
 local notify = require("lib.nvim.notify").create("[language.spell]")
 
 local M = {}
@@ -69,50 +75,132 @@ function M.parse(out, base)
   return issues
 end
 
+---Nothing on the command line takes back a `write-changes` of a configuration file, but codespell refuses to run with
+---it and a `--regex` together. The expression is codespell's own default; the project's does not count.
+local KEEP_FILES = { [[--regex=[\w\-'\u2019]+]], "--interactive=0" }
+---What codespell says when it refuses.
+local REFUSED = "--write-changes cannot be used"
+
+---The file codespell would take its configuration from in `dir`, or nil.
+---@param dir string
+---@return string|nil
+local function config_file(dir)
+  if fn.filereadable(dir .. "/.codespellrc") == 1 then
+    return ".codespellrc"
+  end
+  for _, place in ipairs({
+    { "setup.cfg", "^%[codespell%]" },
+    { "pyproject.toml", "^%s*%[%s*[\"']?tool[\"']?%s*%.%s*[\"']?codespell[\"']?%s*%]" },
+  }) do
+    local ok, lines = pcall(fn.readfile, dir .. "/" .. place[1])
+    for _, line in ipairs(ok and lines or {}) do
+      if line:find(place[2]) then
+        return place[1]
+      end
+    end
+  end
+end
+
+local neutral ---@type string|nil
+
+---An empty folder of this session: codespell finds no configuration there.
+---@return string|nil dir nil when it cannot be made
+local function neutral_dir()
+  neutral = neutral or fn.tempname()
+  return pcall(fn.mkdir, neutral, "p") and fn.isdirectory(neutral) == 1 and neutral or nil
+end
+
 ---Async scan of a cwd/path scope.
 ---@param scope LanguageScope
----@param _cfg LanguageSpellCfg
+---@param cfg LanguageSpellCfg
 ---@param cb fun(issues: LanguageSpellIssue[])
 ---@return Language.Job|nil
-function M.scan_async(scope, _cfg, cb)
+function M.scan_async(scope, cfg, cb)
   if not M.available() then
     cb({})
     return nil
   end
 
-  local skip = { "--skip=.git,node_modules,.venv,dist,build,target,*.min.*,*.lock" }
-  local base, argv
+  -- `home` is the folder whose configuration codespell would read.
+  local home, target = fn.getcwd(), nil
   if scope.kind == "path" and scope.path then
     if fn.isdirectory(scope.path) == 1 then
-      base, argv = scope.path, { "codespell", "." }
+      home = fn.fnamemodify(scope.path, ":p")
     else
-      base, argv = nil, { "codespell", scope.path }
+      target = fn.fnamemodify(scope.path, ":p")
     end
-  else
-    base, argv = fn.getcwd(), { "codespell", "." }
   end
-  vim.list_extend(argv, skip)
 
-  return job.run(argv, {
-    cwd = base,
-    timeout_ms = 20000,
-    on_done = function(ok, out, err)
-      -- codespell exits non-zero when it finds typos (see header), so exit
-      -- code alone can't tell a real failure apart from a normal "found
-      -- something" run. But a real failure (timeout, the process never
-      -- starting, a crash) also leaves stdout empty -- and an empty result
-      -- from *that* is indistinguishable from a genuinely clean tree
-      -- (ERR-11) unless it's reported here.
-      if not ok and out == "" then
-        notify.warn(
-          ("codespell: scan produced no output (%s); results may be incomplete"):format(
-            err ~= "" and err or "unknown failure"
-          )
-        )
+  ---@type Language.Job
+  local handle = { cancel = function() end }
+
+  ---@param with_config boolean
+  local function start(with_config)
+    local cwd, what = home, target or "."
+    local skip = "--skip=.git,node_modules,.venv,dist,build,target,*.lock"
+    if not with_config then
+      local dir = neutral_dir()
+      if not dir then
+        notify.warn("codespell: no temporary folder to start it in; not scanned")
+        cb({})
+        return
       end
-      cb(M.parse(out or "", base))
-    end,
-  })
+      -- The slash at the end: codespell passes over a folder whose last part starts with a dot.
+      cwd, what = dir, target or (home:gsub("[/\\]*$", "") .. "/")
+    end
+    -- The patterns are matched against the whole path, which can have a ".min." above the project.
+    if target or with_config or not home:find(".min.", 1, true) then
+      skip = skip .. ",*.min.*"
+    end
+    local argv = { "codespell", what, skip }
+    vim.list_extend(argv, with_config and KEEP_FILES or {})
+
+    local current = job.run(argv, {
+      cwd = cwd,
+      timeout_ms = 20000,
+      on_done = function(ok, out, err)
+        if with_config and not ok and err:find(REFUSED, 1, true) then
+          project.say_once(
+            "codespell",
+            home,
+            ("the configuration in %s asks for changed files (write-changes); scanned without it"):format(
+              fn.fnamemodify(home, ":~")
+            )
+          )
+          start(false)
+          return
+        end
+        -- codespell exits non-zero when it finds typos (see header), so exit
+        -- code alone can't tell a real failure apart from a normal "found
+        -- something" run. But a real failure (timeout, the process never
+        -- starting, a crash) also leaves stdout empty -- and an empty result
+        -- from *that* is indistinguishable from a genuinely clean tree
+        -- (ERR-11) unless it's reported here. An option it does not accept
+        -- leaves its usage text there and an "ERROR:" line on stderr.
+        if not ok and (out == "" or err:find("^ERROR:") or err:find("\nERROR:", 1, true)) then
+          notify.warn(
+            ("codespell: scan produced no output (%s); results may be incomplete"):format(
+              err ~= "" and err or "unknown failure"
+            )
+          )
+        end
+        cb(M.parse(out or "", cwd))
+      end,
+    })
+    handle.cancel = function()
+      if current then
+        current.cancel()
+      end
+    end
+  end
+
+  local trusted = project.trusted(cfg)
+  local file = not trusted and config_file(home)
+  if file then
+    project.say_unused("codespell", home, file)
+  end
+  start(trusted)
+  return handle
 end
 
 return M

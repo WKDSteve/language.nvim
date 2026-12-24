@@ -15,6 +15,11 @@ require("language").setup({
     live = false,                -- true = continuous inline diagnostics while typing
     live_scope = "visible",      -- "visible" (visible range only) | "buffer"
     scan_debounce_ms = 400,
+    providers = {
+      -- true: the codespell/cspell configuration of the checked project counts.
+      -- It is somebody else's file; see docs/FEATURES/SPELL.md.
+      trust_project_config = false,
+    },
     ui = {
       view = "picker",        -- "quickfix" forces the qf fallback
       preview = true,
