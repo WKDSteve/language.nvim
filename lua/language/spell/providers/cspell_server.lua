@@ -327,12 +327,17 @@ function M.check(scope, cfg, cb)
       close_timer()
       ---@type LanguageSpellIssue[]
       local out = {}
+      -- The sidecar is sent the whole text (a word is judged in its context); a selection or the visible lines get
+      -- their own issues only, as from the other providers.
+      local range = (scope.kind == "visible" or scope.kind == "selection") and scope.range or nil
       for _, is in ipairs(raw_issues) do
-        is.bufnr = bufnr
-        is.path = path
-        is.kind = "spell"
-        is.source = "cspell"
-        out[#out + 1] = is
+        if not range or (is.lnum >= range.s and is.lnum <= range.e) then
+          is.bufnr = bufnr
+          is.path = path
+          is.kind = "spell"
+          is.source = "cspell"
+          out[#out + 1] = is
+        end
       end
       cb(out)
     end
