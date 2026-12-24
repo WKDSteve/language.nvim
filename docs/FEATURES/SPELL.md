@@ -156,7 +156,7 @@ persistent ignore list and a per-buffer dictionary
 (`dictionary.replace_all` applies a suggestion to every occurrence at
 once). Opt-in `spell.guard.block_write_on_error` aborts `:w` while
 spelling errors remain on a matching filetype (bypass with
-`:noautocmd w`). `:wq`, `:x`, `:wall` and `:silent! w` are stopped as well, and
+`:w!` or `:noautocmd w`). `:wq`, `:x`, `:wall` and `:silent! w` are stopped as well, and
 the buffer stays modified; `:wall` ends there, so files behind it in the buffer
 list stay modified, too. If the check itself fails, the file is saved and a
 warning says so. A `:write` out of Lua code raises "Keyboard interrupt".

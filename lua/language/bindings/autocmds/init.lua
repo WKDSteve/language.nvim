@@ -75,7 +75,7 @@ function M.setup(cfg)
   end
 
   -- Optional guard: abort `:w` on configured filetypes while spelling errors
-  -- remain (grammar is advisory and never blocks). Bypass with `:noautocmd w`.
+  -- remain (grammar is advisory and never blocks). Bypass with `:w!` or `:noautocmd w`.
   if spell_cfg.guard and spell_cfg.guard.block_write_on_error then
     local function ft_matches(bufnr)
       local ft = vim.bo[bufnr].filetype
@@ -102,14 +102,14 @@ function M.setup(cfg)
       vim.b[ev.buf].language_write_refused = nil
       -- Own `pcall`: the wrapper reports with an error, and that would stop a `:write` out of Lua code.
       local ok, count = pcall(function()
-        return ft_matches(ev.buf) and count_issues(ev.buf) or 0
+        return vim.v.cmdbang == 0 and ft_matches(ev.buf) and count_issues(ev.buf) or 0
       end)
       local message
       if not ok then
         message = ("spell check failed, saved without it: %s"):format(tostring(count))
       elseif count > 0 then
         vim.b[ev.buf].language_write_refused = true
-        message = ("%s not saved: %d spelling issue(s) (:noautocmd w saves all the same)"):format(
+        message = ("%s not saved: %d spelling issue(s) (:w! saves all the same)"):format(
           vim.fn.fnamemodify(vim.api.nvim_buf_get_name(ev.buf), ":t"),
           count
         )

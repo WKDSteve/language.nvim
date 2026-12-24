@@ -113,9 +113,12 @@ return function(H)
       H.eq(modified("c.md"), true, keys .. ": and still counts as changed")
     end
 
-    prepare()
-    type_keys(":noautocmd w<CR>")
-    H.eq(disk("bad.md"), BAD, ":noautocmd w is the way out")
+    for _, keys in ipairs({ ":noautocmd w<CR>", ":w!<CR>" }) do
+      prepare()
+      type_keys(keys)
+      H.eq(disk("bad.md"), BAD, keys .. ": a way out")
+      H.eq(modified("bad.md"), false, keys .. ": the text counts as saved")
+    end
 
     -- nothing is left over of a refusal
     prepare()

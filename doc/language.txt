@@ -540,7 +540,8 @@ Put them in a comment so they don't show in rendered output.
 Block writing on errors (opt-in)~
 `spell.guard.block_write_on_error = true` aborts `:w` on `spell.filetypes`
 buffers while spelling errors remain (grammar is advisory and never blocks).
-Bypass a single write with `:noautocmd w`.
+Bypass a single write with `:w!` (or `:noautocmd w`, which skips every other
+autocommand of the write, too). `:wall!` is stopped like `:wall`.
 `:wq`, `:x`, `:wall` and `:silent! w` are stopped as well: the buffer stays
 'modified'. `:wall` ends there, so files behind it in the buffer list stay
 'modified', too. If the check itself fails, the file is saved and a warning
