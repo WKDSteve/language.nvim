@@ -107,6 +107,9 @@ the JSON quoting of each text. This is the unit of `translate.max_chars`.
   call. `nil` (the default) takes the engine's own: `300` ms for `google` and
   `shell` (both use the keyless endpoint, which answers a burst with HTTP 429),
   `0` for the others; `0` turns it off.
+- When curl fails, the message holds curl's own error line at most. The rest of
+  its stderr is dropped: with `verbose` in the user's curlrc it contains the
+  request, that is the DeepL key and the text.
 - A rate limit is named as such: `google` reads the HTTP status (`curl -w`) and
   reports HTTP 429, another non-2xx status or an HTML page instead of JSON
   plainly, and the call stops at that block.
