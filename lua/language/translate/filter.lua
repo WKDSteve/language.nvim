@@ -3,7 +3,7 @@
 ---@description
 --- Pure function (ported from the prior config/translate/filter). Given a
 --- buffer and a start/end line, returns contiguous 1-based line ranges that do
---- NOT belong to fenced code blocks (```) and do NOT contain inline code
+--- NOT belong to fenced code blocks (``` or ~~~) and do NOT contain inline code
 --- (backticks). Used for the `--nocode` translate mode.
 
 local M = {}
@@ -21,7 +21,8 @@ function M.translatable_ranges(bufnr, start_line, end_line)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, end_line, false)
   ---@type { s: integer, e: integer }[]
   local ranges = {}
-  local fence = 0 -- length of the backtick run that opened the block, 0 outside of one
+  local fence = 0 -- length of the run that opened the block, 0 outside of one
+  local fence_char = "" -- and its character: a block of tildes is not closed by backticks
   local cur_s, cur_e = nil, nil
 
   local function flush(last)
@@ -32,14 +33,18 @@ function M.translatable_ranges(bufnr, start_line, end_line)
   end
 
   for lnum, line in ipairs(lines) do
-    -- A fence opens with an info string without backticks ("```a``` b" is inline code), and it closes with a run
-    -- at least as long and nothing behind it.
-    local ticks, info = line:match("^%s*(```+)(.*)$")
-    if fence == 0 and ticks and not info:find("`", 1, true) then
-      fence = #ticks
+    -- A fence opens with an info string without backticks ("```a``` b" is inline code; behind tildes they are
+    -- allowed), and it closes with a run of its character, at least as long and nothing behind it.
+    local run, info = line:match("^%s*(```+)(.*)$")
+    if not run then
+      run, info = line:match("^%s*(~~~+)(.*)$")
+    end
+    local char = run and run:sub(1, 1)
+    if fence == 0 and run and (char == "~" or not info:find("`", 1, true)) then
+      fence, fence_char = #run, char
       flush(lnum - 1)
     elseif fence > 0 then
-      if ticks and #ticks >= fence and info:match("^%s*$") then
+      if char == fence_char and #run >= fence and info:match("^%s*$") then
         fence = 0
       end
     else
