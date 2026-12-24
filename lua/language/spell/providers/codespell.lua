@@ -1,7 +1,8 @@
 ---@module 'language.spell.providers.codespell'
 ---@brief Spell scanning via the `codespell` CLI (async).
 ---@description
---- codespell prints `path:line: typo ==> corrections` (no column). Used for
+--- codespell prints `path:line: typo ==> corrections` (no column; it is looked
+--- up in the line). Used for
 --- cwd/path scopes when configured. codespell exits non-zero when it finds
 --- typos, so the exit code is ignored and stdout is parsed. Common vendor
 --- directories are skipped.
@@ -32,6 +33,9 @@ end
 function M.parse(out, base)
   ---@type LanguageSpellIssue[]
   local issues = {}
+  local line_at = putil.line_reader()
+  ---@type table<string, integer>  where the search for the next one of the same word on a line starts
+  local behind = {}
   for line in out:gmatch("[^\r\n]+") do
     -- "path:line: typo ==> correction[, correction...]"
     local path, lnum, word, corr = line:match("^(.-):(%d+):%s*(%S+)%s*==>%s*(.+)$")
@@ -42,13 +46,18 @@ function M.parse(out, base)
       for s in tostring(corr):gmatch("[^,]+") do
         suggestions[#suggestions + 1] = vim.trim(s)
       end
+      -- codespell names no column: the word is looked up on its line. One finding is printed per occurrence.
+      local at = abs .. "\0" .. lnum .. "\0" .. word
+      local found = (line_at(abs, tonumber(lnum) or 1) or ""):find(word, behind[at] or 1, true)
+      behind[at] = found and found + #word or behind[at]
+      local col = found or 1
       ---@type LanguageSpellIssue
       local issue = {
         bufnr = putil.bufnr_for(abs),
         path = abs,
         lnum = tonumber(lnum) or 1,
-        col = 1,
-        end_col = 1 + #word,
+        col = col,
+        end_col = col + #word,
         word = word,
         kind = "spell",
         source = "codespell",
