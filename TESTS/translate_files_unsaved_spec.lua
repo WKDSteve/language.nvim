@@ -1,4 +1,5 @@
--- TESTS/translate_files_unsaved_spec.lua — `replace` leaves out files with unsaved changes in an open buffer.
+-- TESTS/translate_files_unsaved_spec.lua — files to be written that have unsaved changes in an
+-- open buffer are left out: the file itself in `replace` mode, the sibling in `suffix` mode.
 
 return function(H)
   H.tracked(function()
@@ -24,7 +25,7 @@ return function(H)
     local function edit(buf)
       api.nvim_buf_set_lines(buf, 0, -1, false, { "unsaved" })
     end
-    local function run(names, mode, during)
+    local function run(names, mode, during, lang)
       said, sent = {}, {}
       local picked = {}
       for i, name in ipairs(names) do
@@ -42,7 +43,7 @@ return function(H)
           end,
         },
         picked,
-        "DE",
+        lang or "DE",
         mode,
         function()
           done = true
@@ -84,6 +85,29 @@ return function(H)
 
       run({ "b.md" }, "suffix")
       H.eq(text("b.DE.md"), "T:b.md", "suffix does not touch the file: translated")
+
+      -- suffix: the sibling is the file that is written (no list of agreed files, as with force)
+      for _, name in ipairs({ "a.XX.md", "c.XX.md", "d.XX.md" }) do
+        put(name)
+      end
+      edit(open("a.XX.md"))
+      local sibling = open("c.XX.md")
+      open("d.XX.md")
+      for _, name in ipairs({ "a.md", "c.md", "d.md" }) do
+        put(name)
+      end
+      run({ "a.md", "c.md", "d.md" }, "suffix", function(line)
+        if line == "c.md" then
+          edit(sibling)
+        end
+      end, "XX")
+      H.eq(text("a.XX.md"), "a.XX.md", "suffix, unsaved changes: kept")
+      H.eq(text("c.XX.md"), "c.XX.md", "suffix, changed while the engine worked: kept")
+      H.eq(text("d.XX.md"), "T:d.md", "suffix, nothing unsaved: written")
+      H.eq(table.concat(sent, ","), "c.md,d.md", "suffix: a.md is not even sent")
+      H.contains(said[#said], "a.XX.md", "suffix: named at the end")
+      H.contains(said[#said], "c.XX.md", "suffix: both of them")
+      H.excludes(said[#said], "d.XX.md", "suffix: and no other")
 
       -- the same file under another name; Windows needs a privilege for links
       if vim.uv.fs_symlink(dir .. "/b.md", dir .. "/link.md") then

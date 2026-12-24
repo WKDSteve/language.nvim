@@ -644,8 +644,9 @@ to overwrite. "No" translates nothing. `:Translate … --force`, `:TranslateRepl
 `force = true` in the Lua API skip the question. Without a UI (headless) the run is
 refused instead, unless it is forced.
 
-`replace` leaves out files with unsaved changes in an open buffer, forced or not, also when
-the change comes while the translation runs, and names them at the end.
+A file to be written that has unsaved changes in an open buffer (`replace`: the file itself,
+`suffix`: the `name.DE.ext`) is left out, forced or not, also when the change comes while the
+translation runs, and named at the end.
 
 The files offered are those with an extension of `translate.files.extensions`
 and no larger than `translate.files.max_kb` (default `512` KB); `translate.files.output`

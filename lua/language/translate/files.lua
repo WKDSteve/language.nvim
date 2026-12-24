@@ -6,7 +6,8 @@
 --- sequentially (progress feedback) and writes the result according to the
 --- output mode:
 ---   "suffix"  → sibling file  name.<TARGET>.ext  (default; asks before it
----               overwrites one that exists)
+---               overwrites one that exists; leaves out those with unsaved
+---               changes in a buffer)
 ---   "replace" → overwrite the file in place (asks for confirmation first;
 ---               leaves out files with unsaved changes in a buffer)
 ---   "buffers" → open each translation in a scratch buffer (no disk write)
@@ -236,7 +237,7 @@ local function deliver(mode, abs, original, result, target, agreed)
     local dst = suffix_path(abs, target)
     -- Not there when the user was asked, so nobody agreed to lose it.
     if agreed and not agreed[dst] and vim.uv.fs_stat(dst) then
-      return nil, nil, "skipped, file appeared during translation: " .. dst
+      return nil, nil, "skipped, file exists and was not part of the question: " .. dst
     end
     if not write_lines(dst, result, format_of(abs)) then
       return nil, nil, "failed to write " .. dst
@@ -261,13 +262,18 @@ function M.process(provider, picked, target, mode, on_done, agreed)
   local first_buf_shown = false
   local unsaved = {} ---@type string[]  files left out because of unsaved changes
 
-  ---Leave the current file out if replacing it would clash with unsaved changes in a buffer.
+  ---Leave the current file out if writing its translation would clash with unsaved changes in a buffer.
   ---@return boolean
   local function left_out()
-    if mode ~= "replace" or not has_unsaved_buffer(picked[i].abs) then
+    if mode == "buffers" then
       return false
     end
-    unsaved[#unsaved + 1] = picked[i].rel
+    local replace = mode == "replace"
+    local dst = replace and picked[i].abs or suffix_path(picked[i].abs, target)
+    if not has_unsaved_buffer(dst) then
+      return false
+    end
+    unsaved[#unsaved + 1] = replace and picked[i].rel or fn.fnamemodify(dst, ":~:.")
     return true
   end
 
@@ -277,7 +283,7 @@ function M.process(provider, picked, target, mode, on_done, agreed)
       prog:finish(("translated %d/%d file(s) → %s"):format(done_count, #picked, target))
       if #unsaved > 0 then
         notify.warn(
-          ("%d file(s) not replaced, unsaved changes in an open buffer: %s"):format(
+          ("%d file(s) not written, unsaved changes in an open buffer: %s"):format(
             #unsaved,
             table.concat(unsaved, ", ")
           )
@@ -447,7 +453,8 @@ local function start(provider, picked, target, mode, force)
   local agreed, names = {}, {}
   for _, f in ipairs(picked) do
     local dst = suffix_path(f.abs, target)
-    if vim.uv.fs_stat(dst) then
+    -- One with unsaved changes is left out by `process`: nothing to ask about.
+    if vim.uv.fs_stat(dst) and not has_unsaved_buffer(dst) then
       agreed[dst] = true
       names[#names + 1] = fn.fnamemodify(dst, ":~:.")
     end

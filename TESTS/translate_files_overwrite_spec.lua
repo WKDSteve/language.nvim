@@ -130,6 +130,18 @@ return function(H)
     during = nil
     H.ok(has("a.DE.md", "new"), "a file that appeared meanwhile is kept")
 
+    -- unsaved changes in a buffer of the sibling: left out in any case, so there is no question about it
+    local buf = vim.fn.bufadd(dir .. "/a.DE.md")
+    vim.fn.bufload(buf)
+    api.nvim_buf_set_lines(buf, 0, -1, false, { "unsaved" })
+    for _, force in ipairs({ false, true }) do
+      run(vim.tbl_extend("force", one, { force = force }))
+      H.eq(#asked, 0, "unsaved changes: no question")
+      H.ok(has("a.DE.md", "new"), "unsaved changes: the file is kept, forced or not")
+      H.contains(said[#said], "a.DE.md", "unsaved changes: named at the end")
+    end
+    api.nvim_buf_delete(buf, { force = true })
+
     -- several files: one question for all
     vim.fn.delete(dir, "rf")
     vim.fn.mkdir(dir .. "/src", "p")
