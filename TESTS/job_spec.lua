@@ -62,6 +62,28 @@ return function(H)
   vim.wait(100)
   H.eq(missing_calls, 1, "exactly once")
 
+  -- A process that a signal ended has exit code 0 plus the signal (libuv), and its output is cut short: a killed
+  -- translator must not have its half text put in place of the original.
+  do
+    local system = vim.system
+    vim.system = function(_, _, on_exit)
+      on_exit({ code = 0, signal = 9, stdout = "half a sen", stderr = "" })
+      return { kill = function() end }
+    end
+    local killed_ok, killed_err
+    job.run({ vim.v.progpath }, {
+      on_done = function(ok, _, err)
+        killed_ok, killed_err = ok, err
+      end,
+    })
+    vim.wait(1000, function()
+      return killed_ok ~= nil
+    end, 10)
+    vim.system = system
+    H.eq(killed_ok, false, "a killed process is a failure")
+    H.contains(killed_err or "", "killed by signal 9", "that says why")
+  end
+
   -- Any spawn error (ENAMETOOLONG on an oversized command line, ...) takes the
   -- same path, simulated so it also runs on platforms where the OS accepts it.
   local real_system = vim.system
