@@ -69,9 +69,18 @@ function M.add_persistent(word)
   local path = ignore_path()
   local ok, err = pcall(function()
     vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
-    local existing = vim.fn.filereadable(path) == 1 and vim.fn.readfile(path) or {}
-    existing[#existing + 1] = word
-    vim.fn.writefile(existing, path)
+    -- Appended, never written anew: another Neovim may add its words at the same time, and a full disk must not
+    -- cost the list.
+    local open_line = false
+    local old = io.open(path, "rb")
+    if old then
+      open_line = (old:seek("end") or 0) > 0 and old:seek("end", -1) ~= nil and old:read(1) ~= "\n"
+      old:close()
+    end
+    local fd = assert(io.open(path, "ab"))
+    local wrote, write_err = fd:write((open_line and "\n" or "") .. word .. "\n")
+    local closed, close_err = fd:close()
+    assert(wrote and closed, write_err or close_err)
   end)
   if not ok then
     return false, tostring(err)
