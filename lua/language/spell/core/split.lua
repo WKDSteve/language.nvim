@@ -14,6 +14,58 @@ local M = {}
 ---@field offset integer  -- 0-based byte offset within the original word
 
 ---@internal
+---One entry per character: where it starts, and whether it is an upper or lower case letter, or no letter ("").
+---A byte pattern sees two non-letters in every umlaut and cut `Änderung` down to `nderung`.
+---@param word string
+---@return { pos: integer, case: "u"|"l"|"" }[]
+local function chars(word)
+  local out = {}
+  for pos, char in word:gmatch("()([%z\1-\127\194-\244][\128-\191]*)") do
+    local case = ""
+    if #char == 1 then
+      case = char:match("%u") and "u" or char:match("%l") and "l" or ""
+    elseif vim.fn.charclass(char) == 2 then
+      case = vim.fn.tolower(char) ~= char and "u" or "l"
+    end
+    out[#out + 1] = { pos = pos, case = case }
+  end
+  return out
+end
+
+---@internal
+---`split` for a word with characters outside ASCII: the same boundaries, by character.
+---@param word string
+---@return Language.Subword[]
+local function split_chars(word)
+  local out = {}
+  local list = chars(word)
+  local start ---@type integer|nil
+  local function close(stop)
+    if start then
+      out[#out + 1] = { sub = word:sub(start, stop), offset = start - 1 }
+      start = nil
+    end
+  end
+  for i, c in ipairs(list) do
+    local prev, nxt = list[i - 1], list[i + 1]
+    if c.case == "" then
+      close(c.pos - 1)
+    else
+      if
+        start
+        and c.case == "u"
+        and (prev.case == "l" or (prev.case == "u" and nxt ~= nil and nxt.case == "l"))
+      then
+        close(c.pos - 1)
+      end
+      start = start or c.pos
+    end
+  end
+  close(#word)
+  return out
+end
+
+---@internal
 ---Split a maximal alphabetic run into CamelCase/PascalCase pieces.
 ---Boundaries: lower→upper (`getName`), and UPPER→Upperlower (`HTTPServer`).
 ---@param run string
@@ -48,6 +100,9 @@ end
 ---@param word string
 ---@return Language.Subword[]
 function M.split(word)
+  if word:find("[\128-\255]") then
+    return split_chars(word)
+  end
   ---@type Language.Subword[]
   local out = {}
   local i = 1
