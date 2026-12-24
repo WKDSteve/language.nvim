@@ -316,7 +316,8 @@ or `spell.max_file_lines`.
     project, in a folder below it or in one above it, or when a plain
     configuration there loads code or cannot be judged (an `import` other
     than "./<file>" of a plain configuration, `reporters`, Yarn PnP). A
-    warning names the file and the option. `cspell_server` has no need of
+    warning names the file and the option. It is also started without its
+    cache file (`--no-cache`, cspell 5.18 or newer). `cspell_server` has no need of
     that.
     cspell_server  a persistent Node sidecar that keeps cspell-lib loaded, for
                 fast, code-aware, live buffer checks (needs node + cspell). Opt
