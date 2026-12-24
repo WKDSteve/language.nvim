@@ -78,7 +78,11 @@ composer.register_type("SPELL_SCOPE", {
   complete = function(arglead)
     local out = filter_prefix(arglead, SPELL_SCOPES)
     if not arglead:match("^%-") then
-      vim.list_extend(out, vim.fn.getcompletion(arglead, "dir"))
+      -- Names are literal there; a lib.nvim without the function offers no directories.
+      local ok, complete_path = pcall(require, "lib.nvim.fs.complete_path")
+      if ok then
+        vim.list_extend(out, complete_path(arglead, "dir"))
+      end
     end
     return out
   end,
