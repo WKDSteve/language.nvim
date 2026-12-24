@@ -114,7 +114,14 @@ function M.run(argv, opts)
       argv,
       { text = true, cwd = opts.cwd, stdin = opts.stdin },
       function(o)
-        finish(o.code == 0, o.stdout, o.stderr)
+        -- libuv reports a process that a signal ended (the OOM killer, a crash) as code 0 plus the signal;
+        -- its output is cut short.
+        local signal = o.signal or 0
+        local err = o.stderr
+        if signal ~= 0 and (err == nil or err == "") then
+          err = "killed by signal " .. signal
+        end
+        finish(o.code == 0 and signal == 0, o.stdout, err)
       end
     )
     if not spawned then
