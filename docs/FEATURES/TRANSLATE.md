@@ -407,10 +407,12 @@ translate = {
 - **Modules:** `translate/markdown/{init,segment,mask,reflow,anchors,unicode,cache}.lua`
 - **Specs:** `translate_markdown_*_spec.lua` (golden documents in
   `TESTS/fixtures/markdown/`, a property test of the reflow, a fuzz run of the
-  whole pipeline, the real-curl placeholder spec). The stall spec of the slicer
-  (`translate_markdown_slice_spec.lua`) is half the size of its first version on purpose: that
-  ran 21 to 29 s, nearly half of the 60 s a spec file may take, and the unsliced work of the
-  halved document is still 8 times the limit the spec checks (400 ms for the mixed document).
+  whole pipeline, the real-curl placeholder spec). The stall specs of the slicer
+  (`translate_markdown_slice_spec.lua`, `translate_markdown_stall_spec.lua`) are a quarter of the size
+  of their first version on purpose, and two files: that ran 21 to 29 s, nearly half of the 60 s a
+  spec file may take, and more than that beside other busy processes. They measure processor time.
+  Unsliced, every document but one keeps the event loop for 140 ms or more (the table for 85 ms);
+  the limit is 50 ms.
   What a smaller document can no longer show in time is pinned by counting the ticks
   (`translate_markdown_slice_sites_spec.lua`, which also pins that a failed entry is booked in
   slices like an answer).
