@@ -41,6 +41,7 @@ return {
   },
   judge = {},
   manual = {
-    "Once with the real network: open report.DE.docx in Word or LibreOffice, the paragraph is German",
+    -- What the copy holds (texts, umlauts, formatting) is in translate-office-formatted.sheet.lua, without Word.
+    "Once with the real network: translate a document with bold words inside a sentence, the German words are bold",
   },
 }
