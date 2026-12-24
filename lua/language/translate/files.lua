@@ -20,6 +20,7 @@ local api = vim.api
 local fn = vim.fn
 
 local notify = require("lib.nvim.notify").create("[language.translate]")
+local write_atomic = require("lib.nvim.fs.write.atomic")
 
 local M = {}
 
@@ -147,6 +148,20 @@ local function write_lines(path, lines, format)
   local data = (format.bom and BOM or "")
     .. table.concat(lines, format.eol)
     .. ((format.last and #lines > 0) and format.eol or "")
+  local stat = vim.uv.fs_stat(path)
+  -- The rename of an atomic write would replace a write-protected file, too.
+  if stat and not vim.uv.fs_access(path, "W") then
+    return false
+  end
+  -- Old or new content, never half of it: the original has no other copy in `replace` mode. A rename would part a
+  -- hard-linked file from its other names, so that one is written in place.
+  if not stat or stat.nlink <= 1 then
+    local ok, err = write_atomic(path, data, { tag = "language-tmp" })
+    -- Windows refuses the rename while a program has the file open; writing into it still works.
+    if ok or not tostring(err):find("^rename failed") then
+      return ok
+    end
+  end
   local fd = io.open(path, "wb")
   if not fd then
     return false
