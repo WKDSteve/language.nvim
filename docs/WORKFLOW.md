@@ -130,8 +130,9 @@ spelling errors remain on a matching filetype — a real forcing function
 for finishing docs, not just checking them later. The same goes for `:wq`,
 `:x`, `:wall` and `:silent! w`: the buffer stays modified and Neovim stays
 open. When it fires on a
-false positive (a name, a term not in the dictionary yet), `:noautocmd w`
-is the escape hatch — faster than turning the guard off, disabling the
+false positive (a name, a term not in the dictionary yet), `:w!`
+is the escape hatch (`:noautocmd w` works as well, but also skips formatters
+and what else runs on a save) — faster than turning the guard off, disabling the
 session, or adding a directive you don't actually want long-term.
 
 ## Silencing without disabling the whole session

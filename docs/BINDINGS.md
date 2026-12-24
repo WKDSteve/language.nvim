@@ -131,4 +131,4 @@ All grouped under the `language_nvim` augroup (`lua/language/bindings/autocmds/i
 | `BufWinEnter`, `FileType`    | `spell.live = true`                    | Initial live spell scan when a matching buffer becomes visible |
 | `TextChanged`, `InsertLeave` | `spell.live = true`                    | Debounced live spell rescan on edits |
 | `WinScrolled`                | `spell.live = true` and `spell.live_scope = "visible"` | Rescan as the viewport moves |
-| `BufWritePre`                | `spell.guard.block_write_on_error = true` | Abort `:w` (`:wq`, `:x`, `:wall`, `:silent! w`) while spelling errors remain on a matching filetype; the text stays modified (bypass with `:noautocmd w`) |
+| `BufWritePre`                | `spell.guard.block_write_on_error = true` | Abort `:w` (`:wq`, `:x`, `:wall`, `:silent! w`) while spelling errors remain on a matching filetype; the text stays modified (bypass with `:w!` or `:noautocmd w`) |
