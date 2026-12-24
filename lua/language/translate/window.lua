@@ -89,6 +89,11 @@ function M.refresh()
   if not (state.input_buf and api.nvim_buf_is_valid(state.input_buf)) then
     return
   end
+  -- Whatever is on its way belongs to an older input.
+  if state.job then
+    pcall(state.job.cancel)
+    state.job = nil
+  end
   local lines = api.nvim_buf_get_lines(state.input_buf, 0, -1, false)
   if #lines == 0 or (#lines == 1 and lines[1] == "") then
     set_output({})
@@ -101,9 +106,6 @@ function M.refresh()
     return
   end
 
-  if state.job then
-    pcall(state.job.cancel)
-  end
   set_output({ "…" }, true)
   local function on_result(ok, result, info)
     if not M.is_open() then
