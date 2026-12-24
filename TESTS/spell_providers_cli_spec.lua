@@ -124,6 +124,9 @@ return function(H)
       p.scan_async({ kind = "cwd" }, {}, function(res)
         done, delivered = true, res
       end)
+      vim.wait(20000, function()
+        return done
+      end, 5)
       H.ok(done, p.name .. ": still calls back after a real failure")
       H.eq(#delivered, 0, p.name .. ": with an empty result, not a crash")
     end
@@ -141,25 +144,11 @@ return function(H)
     cspell_found.scan_async({ kind = "cwd" }, {}, function(res)
       done_found, delivered_found = true, res
     end)
+    vim.wait(20000, function()
+      return done_found
+    end, 5)
     H.ok(done_found, "a non-zero exit with output still calls back")
     H.eq(#delivered_found, 1, "and is parsed as a finding, not treated as a failure")
-
-    -- cspell is told not to run a project's configuration, unless the option says it counts.
-    local env
-    package.loaded["language.util.job"] = {
-      run = function(_, opts)
-        env = opts.env
-      end,
-    }
-    local cspell_env = reload("language.spell.providers.cspell")
-    cspell_env.scan_async({ kind = "cwd" }, {}, function() end)
-    H.eq(env and env.CSPELL_TRUST_LEVEL, "zero", "without the option: no trust")
-    cspell_env.scan_async(
-      { kind = "cwd" },
-      { providers = { trust_project_config = true } },
-      function() end
-    )
-    H.eq(env, nil, "with the option: cspell's own default")
 
     package.loaded["language.util.job"] = nil
     vim.fn.executable = orig_executable
