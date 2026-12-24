@@ -116,7 +116,9 @@ configuration of the project, its word list included. The first check in a
 project that has one says so.
 
 - **Module:** `spell/providers/cspell_server.lua`, `node/cspell_server.js`
-- **Config:** `"cspell_server"` in `opts.spell.providers.buffer`
+- **Config:** `"cspell_server"` in `opts.spell.providers.buffer`;
+  `opts.spell.providers.cspell_server.timeout_ms` (default `6000`) is how long one
+  check may take before the results of the other providers are shown without it
 
 ## Native recursive directory scan
 

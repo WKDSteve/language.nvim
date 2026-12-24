@@ -324,7 +324,8 @@ or `spell.max_file_lines`.
     cspell_server  a persistent Node sidecar that keeps cspell-lib loaded, for
                 fast, code-aware, live buffer checks (needs node + cspell). Opt
                 in by adding "cspell_server" to `spell.providers.buffer`. If it
-                never starts, dies, or a check exceeds its ~6s guard, the
+                never starts, dies, or a check takes longer than
+                `spell.providers.cspell_server.timeout_ms` (default 6000), the
                 other configured providers' results are still shown; a
                 one-time-per-session notify warns that cspell's own
                 contribution is missing, rather than that being silent.
@@ -597,6 +598,7 @@ Defaults (abridged; see lua/language/config/DEFAULTS.lua): >lua
           buffer = { "native", "lsp" },
           cwd    = { "typos", "native" },
           lsp    = { enable = true, servers = { "harper_ls", "ltex" } },
+          cspell_server = { timeout_ms = 6000 },  -- one check of the sidecar
           trust_project_config = false,  -- see |language-spell-providers|
           custom = nil,  -- { cmd = fun(scope,cfg)->argv, parse = fun(out,base)->issues }
         },
