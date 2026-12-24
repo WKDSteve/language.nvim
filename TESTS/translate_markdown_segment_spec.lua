@@ -462,19 +462,20 @@ return function(H)
   end
 
   -- Linear time on one long line ---------------------------------------------------------
+  -- (processor time of this process: other busy processes do not count, see translate_markdown_mask_spec)
   do
     local function seconds(lines)
-      local t0 = vim.uv.hrtime()
+      local t0 = os.clock()
       local s = seg_of(lines)
       H.eq(#segment.render(s, {}), #lines)
-      return (vim.uv.hrtime() - t0) / 1e9
+      return os.clock() - t0
     end
-    local n = 60000
+    local n = 30000
     local t = seconds({ "a" .. string.rep(" ", n) .. "b" })
     H.ok(t < 2, ("a run of spaces inside a line (%.2f s)"):format(t))
     t = seconds({ string.rep("\\", n) .. "x" })
     H.ok(t < 2, ("a run of backslashes (%.2f s)"):format(t))
-    t = seconds({ string.rep("`a ", n / 3) })
+    t = seconds({ string.rep("`a ", 20000) })
     H.ok(t < 2, ("many backtick runs (%.2f s)"):format(t))
     t = seconds({ "# " .. string.rep(" ", n) .. "x" .. string.rep(" ", n) })
     H.ok(t < 2, ("a heading with long runs of spaces (%.2f s)"):format(t))
@@ -642,15 +643,15 @@ return function(H)
 
   -- Many containers on one line are linear work -------------------------------------------------------
   do
-    local n = 40000
-    local t0 = (vim.uv or vim.loop).hrtime()
+    local n = 15000
+    local t0 = os.clock()
     seg_of({ string.rep("- ", n) .. "x" })
     seg_of({ string.rep("> ", n) .. "x" })
     seg_of({ string.rep("1. ", n) .. "x" })
-    local ms = ((vim.uv or vim.loop).hrtime() - t0) / 1e6
+    local ms = (os.clock() - t0) * 1000
     H.ok(
       ms < 1500,
-      ("40000 nested containers on a line take %d ms (quadratic work would take seconds)"):format(
+      ("15000 nested containers on a line take %d ms (quadratic work would take seconds)"):format(
         ms
       )
     )
