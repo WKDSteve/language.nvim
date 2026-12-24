@@ -262,6 +262,9 @@ function M.fix_current()
   end, 60)
 end
 
+---@type fun(bufnr: integer)
+local end_session
+
 ---Re-scan the given (or current) buffer session and update diagnostics + list.
 ---@param bufnr? integer
 ---@return nil
@@ -282,7 +285,7 @@ function M.refresh(bufnr)
 
   if #issues == 0 then
     notify.info("No spelling errors remaining — session closed")
-    M.clear()
+    end_session(bufnr)
   end
 end
 
@@ -436,10 +439,10 @@ local function resolve_session_buf()
   return (count == 1 and buf_valid(only)) and only or cur
 end
 
----Deactivate the session for the current buffer and restore options.
+---Deactivate the session of `bufnr` and restore its options.
+---@param bufnr integer
 ---@return nil
-function M.clear()
-  local bufnr = resolve_session_buf()
+end_session = function(bufnr)
   local st = sessions[bufnr]
 
   -- A session in another buffer goes on, with its diagnostics.
@@ -473,6 +476,12 @@ function M.clear()
   local use_trouble = cfg().ui and cfg().ui.view ~= "quickfix"
   list.close(use_trouble)
   notify.info("Spell checker deactivated")
+end
+
+---Deactivate the session for the current buffer and restore options.
+---@return nil
+function M.clear()
+  end_session(resolve_session_buf())
 end
 
 ---Open the interactive review panel over `scope` (default: current buffer).
