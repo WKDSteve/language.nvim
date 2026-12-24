@@ -84,6 +84,10 @@ return function(H)
     allowed({ ["a.md"] = "text" }, "no configuration")
     local argv = table.concat(starts[1].argv, " ")
     H.contains(argv, "--exclude=**/node_modules/**", "what is not looked at is not scanned")
+    H.contains(argv, "--no-cache", "a scan writes no cache file")
+    H.ok(scan(project({}), true), "started with the option")
+    H.excludes(table.concat(starts[1].argv, " "), "--no-cache", "the project's cache setting counts")
+    H.ok(scan(project({}), false), "started without the option")
     H.eq(starts[1].env and starts[1].env.CSPELL_TRUST_LEVEL, "zero", "cspell itself is asked too")
 
     -- A file cspell would run: in the project, below it, above it.

@@ -95,7 +95,8 @@ a folder below it (`.git` and `node_modules` are left out, also of the scan) or
 in one above it, or when a plain configuration there loads code or cannot be
 judged: an `import` other than `./<file>` of a plain configuration (package
 names included), `reporters`, Yarn PnP. A warning names the file and the
-option. The cspell sidecar below has no need of that.
+option. It is also started with `--no-cache` (cspell 5.18 or newer), so that a
+scan writes no cache file. The cspell sidecar below has no need of that.
 
 - **Module:** `spell/providers/{typos,cspell,cspell_guard,codespell,project_config,util}.lua`, `spell/core/collect.lua`
 - **Config:** `opts.spell.providers.cwd` (list of provider names), `opts.spell.providers.trust_project_config` (default `false`)

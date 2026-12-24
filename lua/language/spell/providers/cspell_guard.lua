@@ -25,10 +25,11 @@ M.MAX_ENTRIES = 200000
 M.STEP_MS = 10
 
 local MAX_BYTES = 1024 * 1024
----Folders cspell is told to leave out as well (see `M.EXCLUDE`).
+---Folders cspell is told to leave out as well (see `M.ARGS`).
 local SKIP = { [".git"] = true, ["node_modules"] = true }
----The arguments that go with this check: cspell by itself leaves out only the topmost node_modules.
-M.EXCLUDE = { "--exclude=**/node_modules/**", "--exclude=**/.git/**" }
+---The arguments that go with this check. cspell by itself leaves out only the topmost node_modules, and a plain
+---configuration can turn on a cache file and say where it is written.
+M.ARGS = { "--exclude=**/node_modules/**", "--exclude=**/.git/**", "--no-cache" }
 
 local DATA = { json = true, jsonc = true, yaml = true, yml = true, toml = true }
 local CODE = { js = true, mjs = true, cjs = true, ts = true, mts = true, cts = true }

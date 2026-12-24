@@ -134,7 +134,7 @@ function M.scan_async(scope, cfg, cb)
   if trusted then
     return run(argv, base, nil, cb)
   end
-  vim.list_extend(argv, guard.EXCLUDE)
+  vim.list_extend(argv, guard.ARGS)
 
   ---@type Language.Job|nil
   local current
