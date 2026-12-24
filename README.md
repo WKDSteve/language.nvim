@@ -83,7 +83,7 @@ question each page answers.
 
 - [Features](docs/FEATURES/README.md) — one page per theme: spell, translate, thesaurus, the shared core, and the hover contribution.
 - [Workflow](docs/WORKFLOW.md) — how the pieces combine into a habit, and the two traps: `:Translate` against `:TranslateReplace`, and reading the confirmation before `--files=replace`.
-- [Health check](docs/health.md) — the nine `:checkhealth language` sections, and which findings are actually problems.
+- [Health check](docs/health.md) — the ten `:checkhealth language` sections, and which findings are actually problems.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and how to add a provider.
 - [Feedback](https://github.com/WKDSteve/language.nvim/issues) — bugs, feature requests and usage questions; broader discussion in [Discussions](https://github.com/WKDSteve/language.nvim/discussions).
 

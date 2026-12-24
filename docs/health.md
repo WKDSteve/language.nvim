@@ -4,7 +4,7 @@
 :checkhealth language
 ```
 
-Nine sections. Each optional tool is reported `info` when absent, not
+Ten sections. Each optional tool is reported `info` when absent, not
 `warn` — a missing optional spell/grammar backend just means fewer engines
 to choose from, never a broken install.
 
