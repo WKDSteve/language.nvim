@@ -165,6 +165,27 @@ function M.scan(scope, cfg)
 end
 
 ---@internal
+---`job` with its progress display: a scan that is superseded takes its display with it (its callback, which would
+---close it, never runs).
+---@param job Language.Job|nil
+---@param prog table
+---@param open fun(): boolean  is the scan still running
+---@return Language.Job|nil
+local function with_progress(job, prog, open)
+  if not (job and open()) then
+    return nil
+  end
+  return {
+    cancel = function()
+      job.cancel()
+      if open() then
+        prog:finish("superseded by a new scan")
+      end
+    end,
+  }
+end
+
+---@internal
 ---Native async recursive disk-tree scan for a cwd/path scope (real fallback
 ---when no external CLI spell provider is available), with progress feedback.
 ---@param scope LanguageScope
@@ -175,13 +196,19 @@ end
 local function native_tree(scope, cfg, key, cb)
   local prog = require("lib.nvim.progress").create({ title = "[language]" })
   prog:update({ text = ("spell-scanning %s (native)…"):format(scope.kind) })
-  active[key] = native.scan_tree(scope, cfg, function(issues)
+  local running = true
+  local job = native.scan_tree(scope, cfg, function(issues)
     active[key] = nil
+    running = false
     local result = post(issues, cfg)
     prog:finish(("%d spelling issue(s)"):format(#result))
     cb(result)
   end)
-  return active[key]
+  local handle = with_progress(job, prog, function()
+    return running
+  end)
+  active[key] = handle or active[key]
+  return handle
 end
 
 ---Async-capable scan; always delivers via `cb`.
@@ -227,13 +254,19 @@ function M.gather(scope, cfg, cb)
           title = "[language]",
         })
         prog:update({ text = ("spell-scanning %s (%s)…"):format(scope.kind, name) })
-        active[key] = provider.scan_async(scope, cfg, function(issues)
+        local running = true
+        local job = provider.scan_async(scope, cfg, function(issues)
           active[key] = nil
+          running = false
           local result = post(issues, cfg)
           prog:finish(("%d spelling issue(s)"):format(#result))
           cb(result)
         end)
-        return active[key]
+        local handle = with_progress(job, prog, function()
+          return running
+        end)
+        active[key] = handle or active[key]
+        return handle
       end
     elseif name == "native" then
       return native_tree(scope, cfg, key, cb)
