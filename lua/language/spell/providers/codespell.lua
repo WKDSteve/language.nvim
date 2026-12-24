@@ -157,6 +157,9 @@ function M.scan_async(scope, cfg, cb)
 
     local current = job.run(argv, {
       cwd = cwd,
+      -- Under Windows Python writes to a pipe in the ANSI code page: a path with an umlaut in it names no file then,
+      -- and one with a character outside of the page ends codespell.
+      env = { PYTHONIOENCODING = "utf-8:surrogateescape" },
       timeout_ms = 20000,
       on_done = function(ok, out, err)
         if with_config and not ok and err:find(REFUSED, 1, true) then

@@ -57,11 +57,15 @@ return function(H)
 
   local ok, err = pcall(function()
     -- No configuration: findings with whole paths, nothing said. A folder that starts with a dot is scanned as well.
-    for _, name in ipairs({ "plain", ".hidden", "a.min.d" }) do
+    for _, name in ipairs({ "plain", ".hidden", "a.min.d", "with a space", "Größe 日本" }) do
       local dir = project(name, {})
       local issues = scan(dir, nil)
       H.eq(#issues, 1, name .. ": one finding")
-      H.eq(issues[1].path, vim.fn.fnamemodify(dir .. "/sub/a.md", ":p"), name .. ": its file")
+      H.eq(
+        vim.fs.normalize(issues[1].path),
+        vim.fs.normalize(vim.fn.fnamemodify(dir .. "/sub/a.md", ":p")),
+        name .. ": its file"
+      )
       H.eq(issues[1].col, 1, name .. ": its column")
     end
     H.eq(#said, 0, "without a configuration nothing is said")
