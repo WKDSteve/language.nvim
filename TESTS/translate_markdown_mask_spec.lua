@@ -211,23 +211,28 @@ return function(H)
   -- without the JIT compiler, while the unclosed brackets take 0.05 s with it and 0.25 s without.)
   -- Linear work takes 8 times as long as the reference, quadratic work 64 times; a case may take
   -- LINEAR_SLACK * 8 times as long (never less than 2 s). One measurement can be hit by a load
-  -- spike: the best of three counts. Without the scan budget the unclosed brackets take 5 s in a
-  -- plain editor and 40 s under the test runner.
+  -- spike: the best of three counts. Without the scan budget the unclosed brackets take 12 s
+  -- under the test runner instead of 0.2 s.
+  -- What is measured is the processor time of this process, not the clock on the wall: the test
+  -- runner works without the JIT compiler, and at low priority beside other busy processes
+  -- the same 6 s of work took 6 s or more than 60 s. (On Windows `os.clock` is the wall clock.)
+  -- The runner's limit for a file is wall time all the same, so the cases are no larger than
+  -- they have to be to tell quadratic work.
   local SHRINK = 8
   local LINEAR_SLACK = 3
   local MIN_BUDGET = 2
-  -- No further run after this many seconds: a spec file is stopped after 60 s, and then does not
-  -- name the case.
+  -- No further run after this many seconds on the wall: a spec file is stopped after 60 s, and
+  -- then does not name the case.
   local RETRY_SECONDS = 15
 
-  ---Seconds to mask and unmask `text`.
+  ---Seconds of processor time to mask and unmask `text`.
   ---@param text string
   ---@return number seconds, string masked, table mk
   local function elapsed(text)
-    local t0 = vim.uv.hrtime()
+    local t0 = os.clock()
     local masked, mk = mask.mask(text)
     local back = mask.unmask(masked, mk)
-    local t = (vim.uv.hrtime() - t0) / 1e9
+    local t = os.clock() - t0
     H.eq(back, text, "the text still comes back whole")
     return t, masked, mk
   end
@@ -237,15 +242,14 @@ return function(H)
   ---@param n integer
   ---@return boolean ok, number best, number budget
   local function grows_linearly(measure, n)
-    local best, budget, spent = math.huge, MIN_BUDGET, 0
+    local best, budget, started = math.huge, MIN_BUDGET, vim.uv.hrtime()
     for _ = 1, 3 do
       local reference = measure(math.floor(n / SHRINK))
       budget = math.max(MIN_BUDGET, LINEAR_SLACK * SHRINK * reference)
       local t = measure(n)
       best = math.min(best, t)
-      spent = spent + reference + t
       -- in budget, or no time left for another run
-      if best < budget or spent > RETRY_SECONDS then
+      if best < budget or (vim.uv.hrtime() - started) / 1e9 > RETRY_SECONDS then
         break
       end
     end
@@ -299,15 +303,15 @@ return function(H)
 
   -- look-ahead is bounded: a line of unclosed brackets or parentheses is linear -----
   do
-    linear("unclosed brackets", 15000, run_of("[a "))
-    linear("unclosed destinations", 40000, run_of("[a]("))
+    linear("unclosed brackets", 8000, run_of("[a "))
+    linear("unclosed destinations", 8000, run_of("[a]("))
     linear("unmatched backtick runs", 40000, run_of("`` `"))
     local masked = mask.mask("[Text](a.md) und [Mehr](b.md)")
     H.eq(masked, "{1}Text{2} und {3}Mehr{4}", "ordinary links are not affected by the budget")
   end
   -- A look-ahead that was cut off is reported, and an address needs no quadratic scan --
   do
-    local _, mk = mask.mask(string.rep("[a ", 60000))
+    local _, mk = mask.mask(string.rep("[a ", 15000))
     H.ok(mk.degraded, "a unit that used up the scan budget is marked degraded")
     _, mk = mask.mask("Ein [Link](a.md) und `Code` im Text.")
     H.falsy(mk.degraded, "an ordinary unit is not")
