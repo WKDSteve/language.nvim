@@ -37,8 +37,8 @@ return function(H)
     sent = vim.json.decode(vim.trim(data))
   end
 
-  ---A fresh client whose sidecar reports `config`.
-  local function client(config)
+  ---A fresh client.
+  local function client()
     for _, name in ipairs(mods) do
       package.loaded[name] = nil
     end
@@ -51,7 +51,7 @@ return function(H)
     said = {}
     local server = require("language.spell.providers.cspell_server")
     local ready = false
-    return function(path, trust, answer)
+    return function(path, trust)
       local buf = vim.api.nvim_create_buf(false, true)
       if path then
         vim.api.nvim_buf_set_name(buf, path)
@@ -66,11 +66,9 @@ return function(H)
       )
       if not ready then
         ready = true
-        process.on_stdout(0, { vim.json.encode({ ready = true, config = config }), "" })
+        process.on_stdout(0, { vim.json.encode({ ready = true }), "" })
       end
-      local reply = answer or { issues = {} }
-      reply.id = sent.id
-      process.on_stdout(0, { vim.json.encode(reply), "" })
+      process.on_stdout(0, { vim.json.encode({ id = sent.id, issues = {} }), "" })
       vim.api.nvim_buf_delete(buf, { force = true })
       H.ok(done, "the check is answered")
       return sent
@@ -87,8 +85,12 @@ return function(H)
       vim.fn.writefile({ "" }, root .. "/" .. dir .. "/" .. file)
     end
     vim.fn.writefile({ "" }, root .. "/nearer/sub/cspell.yaml")
+    vim.fn.mkdir(root .. "/package", "p")
+    vim.fn.writefile({ '{ "cspell": { "words": [] } }' }, root .. "/package/package.json")
+    vim.fn.mkdir(root .. "/other", "p")
+    vim.fn.writefile({ '{ "name": "cspell" }' }, root .. "/other/package.json")
 
-    local check = client("data")
+    local check = client()
     H.eq(check(root .. "/code/a.md", nil).trust, false, "without the option: not trusted")
     check(root .. "/code/a.md", false)
     check(root .. "/code/sub/b.md", false)
@@ -96,25 +98,23 @@ return function(H)
     H.contains(said[1], "cspell.config.js", "with its name")
     H.contains(said[1], "spell.providers.trust_project_config", "and the option")
     check(root .. "/data/a.md", false)
-    check(root .. "/nearer/sub/a.md", false)
-    check(nil, false)
-    H.eq(#said, 1, "a plain one counts, and so does a plain one that is nearer")
-
-    check = client("none")
-    check(root .. "/data/a.md", false)
     check(root .. "/data/sub/a.md", false)
-    H.eq(#said, 1, "a cspell that must not look for any: the plain one is named, once")
-    H.contains(said[1], "cspell.json", "with its name")
+    H.eq(#said, 2, "a plain one is named as well, once")
+    H.contains(said[2], "cspell.json", "with its name")
+    check(root .. "/nearer/sub/a.md", false)
+    H.eq(#said, 3, "the nearest one is named")
+    H.contains(said[3], "cspell.yaml", "with its name")
+    check(root .. "/package/a.md", false)
+    H.eq(#said, 4, "one in package.json")
+    H.contains(said[4], "package.json", "with its name")
+    check(root .. "/other/a.md", false)
+    check(nil, false)
+    H.eq(#said, 4, "no configuration, or no file: nothing is said")
 
-    check = client("none")
+    check = client()
     H.eq(check(root .. "/code/a.md", true).trust, true, "with the option: trusted")
     check(root .. "/data/a.md", true)
     H.eq(#said, 0, "and nothing is said")
-
-    check = client("data")
-    check(root .. "/data/a.md", false, { error = 'Untrusted URL: "file:///x.js"' })
-    H.eq(#said, 1, "an import that was refused is reported")
-    H.contains(said[1], "spell.providers.trust_project_config", "with the option")
   end)
 
   vim.notify = notify

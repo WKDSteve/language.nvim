@@ -5,22 +5,18 @@
 //
 //   in : {"id":N,"text":"…","path":"file.md","suggestions":false,"trust":false}
 //   out: {"id":N,"issues":[{"lnum":1,"col":6,"end_col":14,"word":"…","suggestions":[]}]}
-//   ready line on startup: {"ready":true,"config":"data"|"none"}
+//   ready line on startup: {"ready":true}
 //   errors: {"id":N,"error":"…"} or {"error":"init failed: …"}
 //
 // argv[2] = absolute path to cspell-lib's ESM entry (dist/index.js). The process
 // must be spawned with cwd inside the cspell install so bundled dictionaries
 // resolve. Env CSPELL_LANG sets the language (default "en").
 //
-// Without "trust" the configuration of the checked file's project may not run
-// code. cspell-lib does that itself from 10.1.1 on ("config":"data": JSON, YAML
-// and TOML files still count); an older or unknown version is told not to look
-// for a configuration at all ("config":"none").
+// Without "trust" cspell-lib is told not to look for a configuration: the one
+// of the checked file's project can run code and open addresses.
 
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
 const readline = require("readline");
 const { pathToFileURL } = require("url");
 
@@ -58,42 +54,11 @@ function posFromOffset(text, offset) {
 
 let lib = null;
 let baseSettings = null;
-let loader = null;
-let trusted = false;
-let safeSearch = false;
-
-// Does this cspell-lib keep an untrusted configuration from running code? It
-// covers Yarn PnP files since 10.1.1.
-function versionIsSafe() {
-  try {
-    const file = path.join(path.dirname(LIB_ENTRY), "..", "package.json");
-    const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(JSON.parse(fs.readFileSync(file, "utf8")).version);
-    if (!m) return false;
-    const [major, minor, patch] = m.slice(1).map(Number);
-    return major > 10 || (major === 10 && (minor > 1 || (minor === 1 && patch >= 1)));
-  } catch (_e) {
-    return false;
-  }
-}
 
 async function init() {
   lib = await import(pathToFileURL(LIB_ENTRY).href);
-  loader = typeof lib.getDefaultConfigLoader === "function" ? lib.getDefaultConfigLoader() : null;
-  if (loader && typeof loader.setIsTrusted === "function") {
-    loader.setIsTrusted(false);
-    safeSearch = versionIsSafe();
-  } else {
-    loader = null;
-  }
   const def = await lib.getDefaultSettings(true);
   baseSettings = lib.mergeSettings(def, { language: process.env.CSPELL_LANG || "en" });
-}
-
-// Settings for a request, after telling cspell-lib whether the project is trusted.
-function settingsFor(trust) {
-  if (loader && trust !== trusted) loader.setIsTrusted(trust);
-  trusted = trust;
-  return trust || safeSearch ? baseSettings : { ...baseSettings, noConfigSearch: true };
 }
 
 async function handle(req) {
@@ -101,7 +66,7 @@ async function handle(req) {
   const res = await lib.spellCheckDocument(
     { uri, text: req.text || "", languageId: langId(req.path) },
     { generateSuggestions: !!req.suggestions },
-    settingsFor(req.trust === true)
+    req.trust === true ? baseSettings : { ...baseSettings, noConfigSearch: true }
   );
   // A configuration that could not be used: the text was not checked.
   if (res.errors && res.errors.length) {
@@ -127,7 +92,7 @@ function send(obj) {
 
 init()
   .then(() => {
-    send({ ready: true, config: safeSearch ? "data" : "none" });
+    send({ ready: true });
     const rl = readline.createInterface({ input: process.stdin });
     rl.on("line", (line) => {
       if (!line.trim()) return;

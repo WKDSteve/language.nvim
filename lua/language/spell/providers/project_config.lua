@@ -71,31 +71,50 @@ end
 
 M.CSPELL_DATA, M.CSPELL_CODE = CSPELL_DATA, CSPELL_CODE
 
----@type table<string, { [1]: string, [2]: string, [3]: boolean }|false>  per folder: live scans ask on every change
+---Does the package.json in `dir` hold a cspell configuration?
+---@param dir string
+---@return boolean
+local function in_package_json(dir)
+  local ok, lines = pcall(fn.readfile, dir .. "/package.json")
+  local decoded, package = pcall(vim.json.decode, ok and table.concat(lines, "\n") or "")
+  return decoded and type(package) == "table" and type(package.cspell) == "table"
+end
+
+---@param dir string
+---@return string|nil file the cspell configuration in `dir`
+local function cspell_file(dir)
+  if in_package_json(dir) then
+    return "package.json"
+  end
+  for _, names in ipairs({ CSPELL_DATA, CSPELL_CODE }) do
+    for _, name in ipairs(names) do
+      if vim.uv.fs_stat(dir .. "/" .. name) then
+        return name
+      end
+    end
+  end
+end
+
+---@type table<string, { [1]: string, [2]: string }|false>  per folder: live scans ask on every change
 local cspell_seen = {}
 
 ---The nearest cspell configuration at or above `dir`.
 ---@param dir string
----@return string|nil dir, string|nil file, boolean|nil code whether it is a file cspell would run
+---@return string|nil dir, string|nil file
 function M.cspell_config(dir)
   if cspell_seen[dir] == nil then
     cspell_seen[dir] = false
-    local at = dir
-    while at and not cspell_seen[dir] do
-      for i, names in ipairs({ CSPELL_DATA, CSPELL_CODE }) do
-        for _, name in ipairs(names) do
-          if not cspell_seen[dir] and vim.uv.fs_stat(at .. "/" .. name) then
-            cspell_seen[dir] = { at, name, i == 2 }
-          end
-        end
+    for _, at in ipairs({ dir, unpack(vim.iter(vim.fs.parents(dir)):totable()) }) do
+      local file = cspell_file(at)
+      if file then
+        cspell_seen[dir] = { at, file }
+        break
       end
-      local up = vim.fs.dirname(at)
-      at = up ~= at and up or nil
     end
   end
   local hit = cspell_seen[dir]
   if hit then
-    return hit[1], hit[2], hit[3]
+    return hit[1], hit[2]
   end
 end
 
