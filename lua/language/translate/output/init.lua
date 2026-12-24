@@ -14,6 +14,22 @@ local api = vim.api
 local M = {}
 
 ---@internal
+---Set lines of the source buffer, or say why it cannot be done (it is read-only for edits, 'modifiable' is off).
+---@param bufnr integer
+---@param first integer        0-based
+---@param last integer         0-based, exclusive
+---@param lines string[]
+---@return nil
+local function set_lines(bufnr, first, last, lines)
+  local ok, err = pcall(api.nvim_buf_set_lines, bufnr, first, last, false, lines)
+  if not ok then
+    require("lib.nvim.notify")
+      .create("[language.translate]")
+      .error("Could not write translation: " .. tostring(err))
+  end
+end
+
+---@internal
 ---Replace a buffer line range with translated lines.
 ---@param bufnr integer
 ---@param s integer            1-based inclusive
@@ -24,7 +40,7 @@ local function out_replace(bufnr, s, e, lines)
   if not api.nvim_buf_is_valid(bufnr) then
     return
   end
-  api.nvim_buf_set_lines(bufnr, s - 1, e, false, lines)
+  set_lines(bufnr, s - 1, e, lines)
 end
 
 ---@internal
@@ -38,7 +54,7 @@ local function out_insert(bufnr, _s, e, lines)
   if not api.nvim_buf_is_valid(bufnr) then
     return
   end
-  api.nvim_buf_set_lines(bufnr, e, e, false, lines)
+  set_lines(bufnr, e, e, lines)
 end
 
 ---@internal
