@@ -131,7 +131,21 @@ local defaults = {
     --             normal (operator) and visual mode. Unset by default.
     --             A count cannot carry the language on an operator -- there it
     --             belongs to the motion -- hence a key per language.
-    keymaps = { operator = false, visual = false, to = {} },
+    -- `window`: the keys inside the interactive window (`:Translate!`), per
+    -- action a key, a list of keys or false (no key); `window = false` binds none.
+    keymaps = {
+      operator = false,
+      visual = false,
+      to = {},
+      window = {
+        close = { "q", "<Esc>" }, -- normal mode
+        close_insert = "<C-c>", -- insert mode
+        retarget = "<C-l>",
+        reverse = "<C-r>",
+        history = "<C-h>",
+        copy = "<C-y>",
+      },
+    },
     -- Multi-file translation (:Translate cwd / path=<p>): pick files (kit
     -- multi-select, <Tab>), then per file:
     --   "suffix"  → write a sibling file  name.<TARGET>.ext  (default; asks before overwriting one)

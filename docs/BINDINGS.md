@@ -7,7 +7,8 @@ registered with which-key automatically when `which_key.enable = true`
 (default), on whatever prefix the keys you configured actually share.
 
 `setup({ keymaps = false })` (the same as `keymaps = { enable = false }`) is the master
-switch: no keymap is bound at all, neither the global ones nor the session-local ones.
+switch: no keymap is bound at all, neither the global ones nor the session-local ones
+(the keys inside the translate window have their own option, below).
 
 Every entry below is a **named action**, declared through
 [`lib.nvim.bindings.keymap`](https://github.com/WKDSteve/lib.nvim): the
@@ -60,6 +61,23 @@ counted would be an edit you did not ask for, and `z=` errors too.
 `next`, `fix`, and `fix1` are attached per-buffer while a spell session is
 active (see `lua/language/spell/init.lua`); the rest are global, registered
 once in `lua/language/bindings/keymaps/init.lua`.
+
+## Keys in the translate window
+
+`:Translate!` binds these on its input buffer only. Each is an action of
+`translate.keymaps.window`: give it a key, a list of keys (it replaces the
+default list) or `false`; `window = false` binds none. `keymaps = false` at the
+top level does not touch them. Two actions of one mode on one key are reported by
+`setup()`; only the one bound last works.
+
+| Mode | Default lhs  | Action         | What it does                        |
+|------|--------------|----------------|-------------------------------------|
+| n    | `q`, `<Esc>` | `close`        | Close the window                    |
+| i    | `<C-c>`      | `close_insert` | Close the window from insert mode   |
+| n    | `<C-l>`      | `retarget`     | Change the target language          |
+| n    | `<C-r>`      | `reverse`      | Use the translation as the new input |
+| n    | `<C-h>`      | `history`      | Open the translation history        |
+| n    | `<C-y>`      | `copy`         | Copy the translation                |
 
 ## User commands
 

@@ -519,6 +519,12 @@ keys (press <Esc> first) so insert-mode typing keeps its native keys:
     <C-h>   open the translation-history picker
     <C-y>   copy the translation to the clipboard (also records to history)
     q,<Esc> close  (also <C-c> in insert mode)
+`translate.keymaps.window` changes them, per action (`close`, `close_insert`,
+`retarget`, `reverse`, `history`, `copy`): a key, a list of keys (replaces the
+default) or `false`; `window = false` binds none. `keymaps = false` does not
+touch them. setup() reports two actions on one key. Example: >lua
+    translate = { keymaps = { window = { close = "q", history = false } } }
+<
 The window uses the configured engine/fallback like every other translation.
 
                                                           *language-thesaurus*
