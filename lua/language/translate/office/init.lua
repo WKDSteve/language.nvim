@@ -70,9 +70,10 @@ local function write(path, data)
   if not f then
     return false
   end
-  f:write(data)
-  f:close()
-  return true
+  -- buffered: a full disk usually shows on close
+  local wrote = f:write(data)
+  local closed = f:close()
+  return (wrote and closed) and true or false
 end
 
 ---Translate lines in batches; `cb(ok, translated_by_line)`.
