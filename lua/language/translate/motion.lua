@@ -37,30 +37,45 @@ function M.force_target(lang)
 end
 
 ---@internal
----Resolve the target language, then call `cb(lang)`.
----@param cb fun(lang: string)
+---Resolve the target language, then call `cb(lang, at)`. The picker stays open while the user edits elsewhere:
+---`at` is where the span is by then.
+---@param bufnr integer
+---@param from integer[]  { row, column }, 0-based
+---@param to integer[]    exclusive
+---@param cb fun(lang: string, at: integer[])  -- at: { row, column, end row, end column }
 ---@return nil
-local function choose_target(cb)
+local function choose_target(bufnr, from, to, cb)
   local c = cfg()
+  local now = { from[1], from[2], to[1], to[2] }
 
   if forced_target then
     local lang = forced_target
     forced_target = nil
-    cb(lang)
+    cb(lang, now)
     return
   end
 
   if type(c.default_target) == "string" and c.default_target ~= "" then
-    cb(c.default_target)
+    cb(c.default_target, now)
     return
   end
+  local release = require("lib.nvim.buffer.hold")(bufnr, from, to)
   require("ui.kit").select({
     items = c.default_langs or { "EN", "DE" },
     title = "Translate to…",
+    on_cancel = release,
     on_select = function(item)
-      if type(item) == "string" and item ~= "" then
-        cb(item)
+      local at = release()
+      if type(item) ~= "string" or item == "" then
+        return
       end
+      if not at then
+        require("lib.nvim.notify")
+          .create("[language.translate]")
+          .warn("Nothing translated: the text changed while the language was chosen")
+        return
+      end
+      cb(item, at)
     end,
   })
 end
@@ -72,10 +87,11 @@ end
 ---@param e integer
 ---@return nil
 local function translate_range(bufnr, s, e)
-  choose_target(function(lang)
+  local last = api.nvim_buf_get_lines(bufnr, e - 1, e, false)[1] or ""
+  choose_target(bufnr, { s - 1, 0 }, { e - 1, #last }, function(lang, at)
     require("language.translate").run(lang, {
       output = "replace",
-      scope = { kind = "selection", bufnr = bufnr, range = { s = s, e = e } },
+      scope = { kind = "selection", bufnr = bufnr, range = { s = at[1] + 1, e = at[3] + 1 } },
     })
   end)
 end
@@ -90,13 +106,13 @@ end
 ---@param ec integer
 ---@return nil
 local function translate_region(bufnr, sr, sc, er, ec)
-  choose_target(function(lang)
+  choose_target(bufnr, { sr, sc }, { er, ec }, function(lang, at)
     require("language.translate").run_region(lang, {
       bufnr = bufnr,
-      sr = sr,
-      sc = sc,
-      er = er,
-      ec = ec,
+      sr = at[1],
+      sc = at[2],
+      er = at[3],
+      ec = at[4],
       output = "replace",
     })
   end)

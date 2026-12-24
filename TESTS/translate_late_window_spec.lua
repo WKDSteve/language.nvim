@@ -213,6 +213,57 @@ return function(H)
       )
     end)
 
+    -- ---------------------------------------------------- the language picker of the operator and the visual keys
+    local real_kit = package.loaded["ui.kit"]
+    local kit_ok, kit_err = pcall(function()
+      local pick ---@type table
+      package.loaded["ui.kit"] = {
+        select = function(opts)
+          pick = opts
+        end,
+      }
+      for _, motion_type in ipairs({ "line", "char" }) do
+        local function ask_language(buf)
+          ask_in(buf)
+          api.nvim_buf_set_mark(buf, "[", 3, 0, {})
+          api.nvim_buf_set_mark(buf, "]", 3, 3, {})
+          require("language.translate.motion").operator(motion_type)
+          leave()
+        end
+        local what = "picker, " .. motion_type
+
+        case(function()
+          local buf = buffer({ "one", "two", "same", "four" })
+          ask_language(buf)
+          api.nvim_buf_set_lines(buf, 0, 0, false, { "new" })
+          pick.on_select("FR")
+          answer()
+          H.eq(text(buf), "new|one|two|SAME|four", what .. ": the text it was typed on")
+          undisturbed(what)
+        end)
+
+        case(function()
+          local buf = buffer({ "one", "two", "same", "four" })
+          ask_language(buf)
+          api.nvim_buf_set_lines(buf, 2, 3, false, {})
+          pick.on_select("FR")
+          H.eq(answer, nil, what .. ": nothing is sent when the text is gone")
+          H.contains(notes[#notes] or "", "Nothing translated", what .. ": and that is said")
+          H.eq(text(buf), "one|two|four", what .. ": nor written")
+        end)
+
+        case(function()
+          local buf = buffer({ "one", "two", "same", "four" })
+          ask_language(buf)
+          pick.on_cancel()
+          local ns = api.nvim_get_namespaces()["lib.nvim.buffer.hold"]
+          H.eq(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}), 0, what .. ": cancelled, no mark")
+        end)
+      end
+    end)
+    package.loaded["ui.kit"] = real_kit
+    H.ok(kit_ok, tostring(kit_err))
+
     -- a run that is superseded leaves no marks behind
     case(function(translate)
       local buf = buffer(ORIGINAL)
