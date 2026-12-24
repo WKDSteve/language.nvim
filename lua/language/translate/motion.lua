@@ -115,12 +115,14 @@ end
 ---@param pos1 integer[]
 ---@param pos2 integer[]
 ---@param mode_type string  "v" | "V" | "\22"
+---@param exclusive? boolean  is `pos2` behind the last character (default: as 'selection' says)
 ---@return Language.Translate.Span|nil
-local function region_bounds(pos1, pos2, mode_type)
+local function region_bounds(pos1, pos2, mode_type, exclusive)
   if type(vim.fn.getregionpos) ~= "function" then
     return nil
   end
-  local ok, segs = pcall(vim.fn.getregionpos, pos1, pos2, { type = mode_type })
+  local ok, segs =
+    pcall(vim.fn.getregionpos, pos1, pos2, { type = mode_type, exclusive = exclusive })
   if not ok or type(segs) ~= "table" or #segs == 0 then
     return nil
   end
@@ -144,7 +146,8 @@ function M.operator(motion_type)
   if motion_type == "char" then
     local p1 = { 0, a[1], a[2] + 1, 0 }
     local p2 = { 0, b[1], b[2] + 1, 0 }
-    local span = region_bounds(p1, p2, "v")
+    -- The '] mark is on the last character whatever 'selection' says.
+    local span = region_bounds(p1, p2, "v", false)
     if span then
       translate_region(bufnr, span.sr, span.sc, span.er, span.ec)
       return
