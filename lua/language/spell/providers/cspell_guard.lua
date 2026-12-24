@@ -5,6 +5,9 @@
 --- `reporters`, Yarn PnP). It looks for configuration from every checked file upwards, so the folders below the
 --- project's and the ones up to the root are looked at. Anything that cannot be judged counts as code.
 ---
+--- A plain configuration also names dictionaries and other paths. cspell fetches one that is a web address, puts
+--- environment variables into it, and opens one on another machine, so these keep it from starting as well.
+---
 --- This stands in for a trust switch of cspell itself. No release up to 10.7.0 has an effective one
 --- (`CSPELL_TRUST_LEVEL`); the guard may give way only for versions where it is shown to work in the release.
 
@@ -36,7 +39,26 @@ local CODE = { js = true, mjs = true, cjs = true, ts = true, mts = true, cts = t
 
 local RUNS = "cspell would run it"
 local UNREADABLE = "it cannot be read"
-local UNCLEAR = "it may load code (import, reporters or PnP)"
+local UNCLEAR =
+  "it may load code or reach another machine (import, reporters, PnP, an address or variable in a path)"
+
+---Keys of a configuration whose strings are text, never a path. Every other string is judged as one.
+local TEXT_KEYS = {}
+for _, key in ipairs({
+  "$schema",
+  "description",
+  "name",
+  "words",
+  "ignoreWords",
+  "flagWords",
+  "userWords",
+  "suggestWords",
+  "ignoreRegExpList",
+  "includeRegExpList",
+  "pattern",
+}) do
+  TEXT_KEYS[key] = true
+end
 
 ---@param path string
 ---@return string
@@ -96,13 +118,28 @@ local function is_off(value)
     or (type(value) == "table" and next(value) == nil)
 end
 
----Decoded JSON: are its keys harmless, at any depth?
+---Could `value`, taken as a path, lead off this machine or hold a variable? Web and file addresses (the slashes after
+---the scheme are optional), two slashes of either kind at the start (a network share under Windows) or after a dot,
+---and control characters, which an address drops.
+---@param value string
+---@return boolean
+local function is_remote(value)
+  return value:find("${", 1, true) ~= nil
+    or value:find("%c") ~= nil
+    or value:find("^%s*%a[%w+.-]+:") ~= nil
+    or value:find("^%s*[/\\][/\\]") ~= nil
+    or value:find("%.[/\\][/\\]") ~= nil
+end
+
+---Decoded JSON: are its keys and paths harmless, at any depth?
 ---@param tbl table
 ---@param dir string
 ---@param seen table<string, true>
+---@param text boolean|nil  below a key that holds text
 ---@return boolean
-local function table_is_clear(tbl, dir, seen)
+local function table_is_clear(tbl, dir, seen, text)
   for key, value in pairs(tbl) do
+    local is_text = text or TEXT_KEYS[key] == true
     if key == "import" then
       if not is_off(value) and not imports_are_clear(value, dir, seen) then
         return false
@@ -111,11 +148,53 @@ local function table_is_clear(tbl, dir, seen)
       if not is_off(value) then
         return false
       end
-    elseif type(value) == "table" and not table_is_clear(value, dir, seen) then
+    elseif type(value) == "table" then
+      if not table_is_clear(value, dir, seen, is_text) then
+        return false
+      end
+    elseif type(value) == "string" and not is_text and is_remote(value) then
       return false
     end
   end
   return true
+end
+
+---JSON with comments and trailing commas as plain JSON, or nil when it is not well formed.
+---@param text string
+---@return string|nil
+local function plain_json(text)
+  if text:find("\226\128[\168\169]") then
+    return nil -- line ends for JavaScript, not for others
+  end
+  local out, i = {}, 1
+  while i <= #text do
+    local two, c = text:sub(i, i + 1), text:sub(i, i)
+    if c == '"' then
+      local stop = i + 1
+      while stop <= #text and text:sub(stop, stop) ~= '"' do
+        stop = stop + (text:sub(stop, stop) == "\\" and 2 or 1)
+      end
+      out[#out + 1] = text:sub(i, stop)
+      i = stop + 1
+    elseif two == "//" then
+      i = text:find("[\r\n]", i) or #text + 1
+    elseif two == "/*" then
+      local _, stop = text:find("*/", i + 2, true)
+      if not stop then
+        return nil
+      end
+      i = stop + 1
+    elseif c:find("%s") then
+      i = i + 1
+    else
+      if (c == "}" or c == "]") and out[#out] == "," then
+        out[#out] = nil
+      end
+      out[#out + 1] = c
+      i = i + 1
+    end
+  end
+  return table.concat(out)
 end
 
 ---The next line after `i` that is neither empty nor a comment.
@@ -136,15 +215,19 @@ local function is_key_line(line)
   return line == nil or (line .. " "):find("^%s*[\"']?%w+[\"']?%s*:%s") ~= nil
 end
 
----Text that is not decoded here (YAML, TOML, JSON with comments): an `import` in one of the usual forms is judged;
----what is left must not hold any of the words, nor a spelling that could hide one.
+---Text that is not decoded here (YAML, TOML): an `import` in one of the usual forms is judged; what is left must not
+---hold any of the words, nor what `is_remote` looks for, nor a spelling that could hide one.
 ---@param text string
 ---@param dir string
 ---@param seen table<string, true>
 ---@return boolean
 local function text_is_clear(text, dir, seen)
   text = text:gsub("\r\n", "\n")
-  if text:find("\\[uUx\n]") or text:find("!!", 1, true) or text:find("[%z\r]") then
+  -- Escapes only count in double quotes; which line is inside of them is not told apart.
+  if text:find('"', 1, true) and text:find("\\", 1, true) then
+    return false
+  end
+  if text:find("!!", 1, true) or text:find("[%z\r]") or text:find("%S *\t") then
     return false
   end
   local lines = vim.split(text, "\n", { plain = true })
@@ -183,12 +266,24 @@ local function text_is_clear(text, dir, seen)
       if not imports_are_clear(items, dir, seen) then
         return false
       end
-    elseif not lines[i]:find("^%s*#") then
+    elseif
+      not lines[i]:find("^%s*#")
+      and not lines[i]:find("^[\"']?%$schema[\"']?%s*[:=]%s*[\"']?https://[%w._/-]+[\"']?%s*$")
+    then
       rest[#rest + 1] = lines[i]
     end
     i = last + 1
   end
-  local left = table.concat(rest, "\n")
+  local left = "\n" .. table.concat(rest, "\n")
+  if
+    left:find("${", 1, true)
+    or left:find("%a[%w+.-]+:%S")
+    or left:find("[%s\"'=%[,{(][/\\][/\\]")
+    or left:find("[\"']:[/\\][/\\]")
+    or left:find("%.[/\\][/\\]")
+  then
+    return false
+  end
   for _, word in ipairs({ "import", "reporters", "usePnP", "pnpFiles" }) do
     if left:find("%f[%w]" .. word .. "%f[%W]") then
       return false
@@ -232,7 +327,14 @@ function inspect(path, seen)
   local json = ext(path):find("^json") ~= nil
   local ok, decoded = false, nil
   if json then
+    text = text:gsub("^\239\187\191", "")
     ok, decoded = pcall(vim.json.decode, text)
+    if not ok then
+      local plain = plain_json(text)
+      if plain then
+        ok, decoded = pcall(vim.json.decode, plain)
+      end
+    end
   end
   if vim.fs.basename(path):lower() == "package.json" then
     if ok and type(decoded) == "table" then
@@ -244,8 +346,8 @@ function inspect(path, seen)
     end
   end
   local clear
-  if ok and type(decoded) == "table" then
-    clear = table_is_clear(decoded, dir, seen)
+  if json then
+    clear = ok and type(decoded) == "table" and table_is_clear(decoded, dir, seen)
   else
     clear = text_is_clear(text, dir, seen)
   end

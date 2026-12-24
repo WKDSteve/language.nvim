@@ -152,6 +152,26 @@ return function(H)
       ["c/cspell.jsonc"] = '{\n  // words\n  "import": [\n    "../cspell.json"\n  ],\n  "words": []\n}',
       ["d/cspell.config.toml"] = 'import = ["../cspell.json"]\nwords = ["abc"]\n',
     }, "plain configurations")
+    local regex = [["/https?:\\/\\/\\S+/", "// x"]]
+    allowed({
+      ["cspell.json"] = '{ "$schema": "https://localhost/s.json", "words": ["a:b", "//c"], "ignoreRegExpList": ['
+        .. regex
+        .. '], "dictionaryDefinitions": [{ "name": "a", "path": "./a.txt" }, { "path": "/a/b.txt" }] }',
+      ["a/cspell.jsonc"] = '{\n  // see https://localhost\n  /* "import" */ "ignoreRegExpList": ['
+        .. regex
+        .. ',],\n  "dictionaryDefinitions": [{ "path": "../a.txt" }],\n}',
+      ["b/cspell.yaml"] = table.concat({
+        "# yaml-language-server: $schema=https://localhost/s.json",
+        "$schema: https://localhost/s.json",
+        "dictionaryDefinitions:",
+        "  - name: a",
+        "    path: ./a.txt",
+        "ignoreRegExpList:",
+        "  - /https?:\\/\\/\\S+/",
+        "ignorePaths:",
+        "  - '**/build/**'",
+      }, "\n"),
+    }, "local dictionaries, and addresses where they are only text")
     allowed({
       ["a/cspell.json"] = '{ "import": ["../b/cspell.json"] }',
       ["b/cspell.json"] = '{ "import": ["../a/cspell.json"] }',
@@ -171,10 +191,28 @@ return function(H)
         '{ "usePnP": true }',
         '{ "pnpFiles": [".pnp.cjs"] }',
         '{ /* c */ "import" /* c */ : ["./x.js"] }',
+        '{ // c\r "import": ["./x.js"] }',
+        '{ // c\226\128\168 "import": ["./x.js"] }',
+        '{ "words": ["// c"], "import": ["./x.js"], }',
+        "{ 'import': ['./x.js'] }",
+        '{ "import": ["./remote.json"] }',
+        '{ "import": ["https://localhost/a.json"] }',
+        '{ "dictionaryDefinitions": [{ "name": "a", "path": "http://localhost/a" }] }',
+        '{ "dictionaryDefinitions": [{ "name": "a", "path": "HTTPS:localhost/a" }] }',
+        '{ "dictionaryDefinitions": [{ "name": "a", "path": "./${env:A}" }] }',
+        '{ "dictionaryDefinitions": [{ "name": "a", "path": "\\\\\\\\localhost\\\\a" }] }',
+        '{ "dictionaryDefinitions": [{ "name": "a", "path": "\\/\\/localhost/a" }] }',
+        '{ "dictionaryDefinitions": [{ "name": "a", "path": "/\\t/localhost/a" }] }',
+        '{ "dictionaryDefinitions": [{ "name": "a", "btrie": "//localhost/a" }] }',
+        '{ "overrides": [{ "dictionaryDefinitions": [{ "path": "//localhost/a" }] }] }',
+        '{ "languageSettings": [{ "dictionaryDefinitions": [{ "path": "//localhost/a" }] }] }',
+        '{ "cache": { "cacheLocation": "//localhost/a" } }',
+        '{ "somethingNew": "https://localhost/a" }',
       },
       ["package.json"] = {
         '{ "cspell": { "import": ["./x.js"] } }',
         '{ "cspell": { "import": ["./x.js"] }, }',
+        '{ "cspell": { "dictionaryDefinitions": [{ "path": "//localhost/a" }] } }',
       },
       ["cspell.yaml"] = {
         "import: ./x.js",
@@ -188,8 +226,23 @@ return function(H)
         "{ import: [./x.js] }",
         "reporters:\n  - ./x.js",
         "words: []\rimport: ./x.js",
+        "dictionaryDefinitions:\n  - name: a\n    path: http://localhost/a",
+        "dictionaryDefinitions:\n  - name: a\n    path: https:localhost/a",
+        "dictionaryDefinitions:\n  - name: a\n    path: ./${env:A}",
+        "dictionaryDefinitions:\n  - name: a\n    path: //localhost/a",
+        "dictionaryDefinitions:\n  - name: a\n    path: \\\\localhost\\a",
+        "dictionaryDefinitions:\n  - name: a\n    path: '/\\localhost/a'",
+        'dictionaryDefinitions:\n  - name: a\n    path: "\\/\\/localhost/a"',
+        "dictionaryDefinitions:\n  - name: a\n    path: /\t/localhost/a",
+        'dictionaryDefinitions: [{"name":"a","path"://localhost/a}]',
+        "import:\n  - ./remote.json",
       },
-      ["cspell.config.toml"] = { 'import = ["./x.js"]', "usePnP = true" },
+      ["cspell.config.toml"] = {
+        'import = ["./x.js"]',
+        "usePnP = true",
+        '[[dictionaryDefinitions]]\npath = "https://localhost/a"',
+        "[[dictionaryDefinitions]]\npath='//localhost/a'",
+      },
     }) do
       for _, one in ipairs(text) do
         refused({
@@ -197,6 +250,7 @@ return function(H)
           ["x.js"] = "",
           ["fine.json"] = "{}",
           ["nested.json"] = '{ "import": ["./x.js"] }',
+          ["remote.json"] = '{ "dictionaryDefinitions": [{ "path": "//localhost/a" }] }',
         }, name, name .. " with " .. one)
       end
     end

@@ -315,7 +315,9 @@ or `spell.max_file_lines`.
     option it is therefore not started when such a file is found in the
     project, in a folder below it or in one above it, or when a plain
     configuration there loads code or cannot be judged (an `import` other
-    than "./<file>" of a plain configuration, `reporters`, Yarn PnP). A
+    than "./<file>" of a plain configuration, `reporters`, Yarn PnP). The
+    same goes for a web address, a network share or a variable in a path of
+    the configuration, a dictionary's for example: cspell would open it. A
     warning names the file and the option. It is also started without its
     cache file (`--no-cache`, cspell 5.18 or newer). `cspell_server` has no need of
     that.
