@@ -16,6 +16,7 @@
 ---@field cwd    string[]                        -- providers used for cwd/path scope (CLI preferred)
 ---@field native { spelllang: string|nil }       -- nil = inherit vim 'spelllang'
 ---@field lsp    { enable: boolean, servers: string[] }
+---@field cspell_server { timeout_ms: integer }  -- how long one check of the sidecar may take (ms, default 6000)
 ---@field trust_project_config boolean           -- the checked project's own codespell/cspell configuration counts
 ---@field custom LanguageSpellCustomProviderCfg|nil
 
@@ -179,6 +180,7 @@
 ---@field cwd?    string[]                        -- providers used for cwd/path scope (CLI preferred)
 ---@field native? { spelllang: string|nil }       -- nil = inherit vim 'spelllang'
 ---@field lsp?    { enable: boolean, servers: string[] }
+---@field cspell_server? { timeout_ms?: integer }  -- how long one check of the sidecar may take (ms, default 6000)
 ---@field trust_project_config? boolean          -- the checked project's own codespell/cspell configuration counts (default false)
 ---@field custom? LanguageSpellCustomProviderCfg|nil
 

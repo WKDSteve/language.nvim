@@ -19,6 +19,7 @@ require("language").setup({
       -- true: the codespell/cspell configuration of the checked project counts.
       -- It is somebody else's file; see docs/FEATURES/SPELL.md.
       trust_project_config = false,
+      cspell_server = { timeout_ms = 6000 }, -- how long one check of the cspell sidecar may take
     },
     ui = {
       view = "picker",        -- "quickfix" forces the qf fallback

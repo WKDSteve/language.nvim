@@ -33,6 +33,11 @@ M.supports = { buffer = true, cwd = false, grammar = false }
 ---@type integer
 M.START_TIMEOUT_MS = 20000
 
+---@internal
+---Guard of one check (ms) for a config without `providers.cspell_server.timeout_ms`; DEFAULTS has the same.
+---@type integer
+local CHECK_TIMEOUT_MS = 6000
+
 ---@class Language.CspellServerState
 local state = {
   jid = nil, ---@type integer|nil
@@ -403,12 +408,10 @@ function M.check(scope, cfg, cb)
       cb(out)
     end
 
-    -- No timer means no 6s guard; a reply from the server still resolves it.
-    --- CDX: `cfg.scan_debounce_ms and 6000 or 6000` always evaluates to 6000 --
-    --- the sidecar timeout is not actually configurable. Likely meant to derive
-    --- the guard from a config value.
+    -- No timer means no guard; a reply from the server still resolves it.
     if timer then
-      timer:start(cfg.scan_debounce_ms and 6000 or 6000, 0, function()
+      local timeout_ms = vim.tbl_get(cfg, "providers", "cspell_server", "timeout_ms")
+      timer:start(timeout_ms or CHECK_TIMEOUT_MS, 0, function()
         vim.schedule(function()
           if state.pending[id] then
             state.pending[id] = nil

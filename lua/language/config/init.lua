@@ -48,6 +48,14 @@ local cfg = require("lib.lua.config").new(defaults, {
         end
       end
     end
+    -- The sidecar's guard is a timer: it takes a whole number of milliseconds above zero only.
+    local sidecar = vim.tbl_get(opts, "spell", "providers", "cspell_server")
+    if sidecar ~= nil then
+      vim.validate("opts.spell.providers.cspell_server", sidecar, "table")
+      vim.validate("opts.spell.providers.cspell_server.timeout_ms", sidecar.timeout_ms, function(ms)
+        return ms == nil or (type(ms) == "number" and ms > 0 and ms % 1 == 0)
+      end, "a whole number of milliseconds above 0")
+    end
     -- `keymaps = false` / `true` is the agreed boolean spelling of the switch
     -- group (`{ enable = false }`); anything else keeps the default.
     if opts.keymaps ~= nil then
