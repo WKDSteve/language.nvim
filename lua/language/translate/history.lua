@@ -33,6 +33,34 @@ local function hcfg()
 end
 
 ---@internal
+---The entries of a decoded history file that can be used (a hand-edited or half-written file may hold anything).
+---@param decoded table
+---@return Language.TranslateHistoryEntry[]
+local function usable(decoded)
+  local function lines(v)
+    if v == nil then
+      return true
+    end
+    if type(v) ~= "table" then
+      return false
+    end
+    for _, line in ipairs(v) do
+      if type(line) ~= "string" then
+        return false
+      end
+    end
+    return true
+  end
+  local out = {}
+  for _, e in ipairs(decoded) do
+    if type(e) == "table" and lines(e.input) and e.output ~= nil and lines(e.output) then
+      out[#out + 1] = e
+    end
+  end
+  return out
+end
+
+---@internal
 ---Load persisted history into the ring (once).
 ---
 ---A decode failure on an existing file is not the same situation as no
@@ -51,7 +79,7 @@ local function ensure_loaded()
   if h.persist and h.file and vim.fn.filereadable(h.file) == 1 then
     local decoded, err = json.read(h.file)
     if type(decoded) == "table" then
-      ring = decoded
+      ring = usable(decoded)
     elseif err then
       local ok_backup, raw = pcall(vim.fn.readfile, h.file)
       if ok_backup and type(raw) == "table" then
