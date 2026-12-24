@@ -97,7 +97,8 @@ local function out_new_buffer(lines, layout, source_bufnr)
   elseif layout == "split" then
     vim.cmd("split")
   elseif layout == "tab" then
-    vim.cmd("tabnew")
+    -- not `tabnew`: it leaves an empty buffer behind in the list
+    vim.cmd("tab split")
   end
 
   local buf = api.nvim_create_buf(true, false)
