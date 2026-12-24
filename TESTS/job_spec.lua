@@ -45,6 +45,47 @@ return function(H)
   end)
   H.contains(env_out, "given true", "the process sees the variable and the rest")
 
+  -- Windows: a script goes through cmd.exe, which must not take the programs it calls from the folder it is started in.
+  if vim.fn.has("win32") == 1 then
+    local base, remove = H.fixture("job-cmd-folder")
+    vim.fn.mkdir(base .. "/project", "p")
+    vim.fn.writefile({ "@echo off", "language-job-probe" }, base .. "/shim.cmd")
+    vim.fn.writefile(
+      { "@echo off", "echo from the project" },
+      base .. "/project/language-job-probe.bat"
+    )
+    local before = vim.env.NoDefaultCurrentDirectoryInExePath
+    vim.env.NoDefaultCurrentDirectoryInExePath = nil
+    local shim = vim.fn.fnamemodify(base .. "/shim.cmd", ":p")
+    local system = vim.system
+    local function run_shim(cwd)
+      local result
+      job.run({ shim }, {
+        cwd = cwd,
+        on_done = function(ok, out, err)
+          result = { ok = ok, out = out, err = err }
+        end,
+      })
+      vim.wait(10000, function()
+        return result ~= nil
+      end)
+      return result or { out = "", err = "" }
+    end
+    for _, name in ipairs({ "vim.system", "jobstart" }) do
+      vim.system = name == "vim.system" and system or nil
+      local got = run_shim(base .. "/project")
+      H.falsy(got.ok, name .. ": the shim does not find the program")
+      H.excludes(got.out, "from the project", name .. ": the one in the project does not run")
+    end
+    vim.system = system
+    -- In a network folder cmd.exe goes on in the Windows folder: refused.
+    local got = run_shim("//localhost/share")
+    H.falsy(got.ok, "a network folder: not started")
+    H.contains(got.err, "network folder", "with the reason")
+    vim.env.NoDefaultCurrentDirectoryInExePath = before
+    remove()
+  end
+
   -- on_done fires exactly once even if called defensively twice — guards
   -- against a double on_exit/on_stdout race some job backends can produce.
   local calls = 0

@@ -46,12 +46,14 @@ return {
     -- editor (no external network): the placeholder must survive the argv path of a real process.
     -- spell_codespell_project_config_spec runs the installed codespell on a fixture project.
     -- spell_cspell_sidecar_trust_spec runs node/cspell_server.js with a stand-in of cspell-lib.
+    -- job_spec runs a script of its own through cmd.exe (Windows only).
     -- translate_office_spec packs and unpacks a small fixture deck with the machine's zip tools.
     spawn = {
       "nvim",
       "curl",
       "codespell",
       "node",
+      "cmd",
       "zzqqxx-nonexistent-executable-language-nvim",
       "tar",
       "zip",

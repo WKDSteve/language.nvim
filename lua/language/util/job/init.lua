@@ -122,6 +122,24 @@ function M.run(argv, opts)
     finish(false, "", refused or "refused to run the command")
     return job
   end
+  local env = opts.env
+  if resolved ~= argv then
+    -- cmd.exe cannot be in a network folder: it says so and goes on in the Windows folder, which would be scanned.
+    if opts.cwd and opts.cwd:find("^[/\\][/\\]") then
+      finish(
+        false,
+        "",
+        ("%s is a script for cmd.exe, which cannot be started in the network folder %s; map it to a drive letter"):format(
+          argv[1],
+          opts.cwd
+        )
+      )
+      return job
+    end
+    -- cmd.exe looks for a program in the current folder first: the npm shim of a checker calls "node", and a node.bat
+    -- of the checked project would run.
+    env = vim.tbl_extend("force", env or {}, { NoDefaultCurrentDirectoryInExePath = "1" })
+  end
   argv = resolved
 
   if vim.system then
@@ -132,7 +150,7 @@ function M.run(argv, opts)
     local spawned, proc = pcall(
       vim.system,
       argv,
-      { text = true, cwd = opts.cwd, env = opts.env, stdin = opts.stdin },
+      { text = true, cwd = opts.cwd, env = env, stdin = opts.stdin },
       function(o)
         exited = true
         -- libuv reports a process that a signal ended (the OOM killer, a crash) as code 0 plus the signal;
@@ -193,7 +211,7 @@ function M.run(argv, opts)
   local stdout, stderr = {}, {}
   local started, jid = pcall(vim.fn.jobstart, argv, {
     cwd = opts.cwd,
-    env = opts.env,
+    env = env,
     stdin = opts.stdin and "pipe" or nil,
     stdout_buffered = true,
     stderr_buffered = true,
