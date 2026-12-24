@@ -16,6 +16,7 @@
 ---@field cwd    string[]                        -- providers used for cwd/path scope (CLI preferred)
 ---@field native { spelllang: string|nil }       -- nil = inherit vim 'spelllang'
 ---@field lsp    { enable: boolean, servers: string[] }
+---@field trust_project_config boolean           -- the checked project's own codespell/cspell configuration counts
 ---@field custom LanguageSpellCustomProviderCfg|nil
 
 ---@class LanguageSpellCustomProviderCfg
@@ -178,6 +179,7 @@
 ---@field cwd?    string[]                        -- providers used for cwd/path scope (CLI preferred)
 ---@field native? { spelllang: string|nil }       -- nil = inherit vim 'spelllang'
 ---@field lsp?    { enable: boolean, servers: string[] }
+---@field trust_project_config? boolean          -- the checked project's own codespell/cspell configuration counts (default false)
 ---@field custom? LanguageSpellCustomProviderCfg|nil
 
 ---@class LanguageSpellWordSplitOpts

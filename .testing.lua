@@ -44,10 +44,12 @@ return {
     -- wrapper; the nonexistent executable is the deliberate negative probe of the spawn-failure path.
     -- translate_markdown_curl_spec runs a real curl against a loopback server inside the spec's own
     -- editor (no external network): the placeholder must survive the argv path of a real process.
+    -- spell_codespell_project_config_spec runs the installed codespell on a fixture project.
     -- translate_office_spec packs and unpacks a small fixture deck with the machine's zip tools.
     spawn = {
       "nvim",
       "curl",
+      "codespell",
       "zzqqxx-nonexistent-executable-language-nvim",
       "tar",
       "zip",

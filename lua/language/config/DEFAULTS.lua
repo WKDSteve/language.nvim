@@ -19,6 +19,9 @@ local defaults = {
       cwd = { "typos", "native" }, -- CLI preferred for tree scan
       native = { spelllang = nil }, -- nil = inherit vim 'spelllang'
       lsp = { enable = true, servers = { "harper_ls", "ltex" } },
+      -- true: the codespell/cspell configuration of the checked project counts. It is somebody else's
+      -- file: cspell can run code from it.
+      trust_project_config = false,
       -- Escape hatch for a spellchecker CLI without a bundled adapter: add
       -- "custom" to `providers.cwd` and set cmd/parse. Mirrors translate.custom.
       custom = nil, -- { cmd = function(scope, cfg) ... end, parse = function(out, base) ... end }
