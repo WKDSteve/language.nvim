@@ -84,31 +84,66 @@ local function out_popup(lines, title)
   })
 end
 
+---Where the user was while asking for a translation.
+---@class Language.Translate.Asked
+---@field win integer
+---@field buf integer  what the window showed
+
+---Show `buf` in the window it was asked for, or beside it. The focus goes there only when the user is still in that
+---window. When the window is closed, or `buf` would take the place of another buffer, it stays hidden and the user is
+---told its number.
+---@param buf integer
+---@param layout "buffer"|"vsplit"|"split"|"tab"
+---@param asked Language.Translate.Asked|nil  nil: the current window
+---@return nil
+function M.show(buf, layout, asked)
+  local function open()
+    if layout == "vsplit" then
+      vim.cmd("vsplit")
+    elseif layout == "split" then
+      vim.cmd("split")
+    elseif layout == "tab" then
+      -- not `tabnew`: it leaves an empty buffer behind in the list
+      vim.cmd("tab split")
+    elseif vim.wo.winfixbuf then
+      -- a window that keeps its buffer (a tree, a list): beside it instead of nowhere
+      vim.cmd("split")
+    end
+    -- (a split takes the option along)
+    api.nvim_set_option_value("winfixbuf", false, { scope = "local", win = 0 })
+    api.nvim_win_set_buf(0, buf)
+  end
+
+  if not asked then
+    open()
+  elseif
+    not api.nvim_win_is_valid(asked.win)
+    or (layout == "buffer" and api.nvim_win_get_buf(asked.win) ~= asked.buf)
+  then
+    require("lib.nvim.notify").create("[language.translate]").info(
+      ("The translation is ready, but its window is closed or shows something else: :buffer %d"):format(
+        buf
+      )
+    )
+  elseif api.nvim_get_current_win() == asked.win then
+    open()
+  else
+    api.nvim_win_call(asked.win, open)
+  end
+end
+
 ---@internal
 ---Open `lines` in a fresh, normal (writable) unnamed buffer, optionally inside
 ---a new split/tab first. Inherits the source buffer's filetype when given.
 ---@param lines string[]
 ---@param layout "buffer"|"vsplit"|"split"|"tab"
 ---@param source_bufnr integer|nil
+---@param asked Language.Translate.Asked|nil
 ---@return nil
-local function out_new_buffer(lines, layout, source_bufnr)
-  if layout == "vsplit" then
-    vim.cmd("vsplit")
-  elseif layout == "split" then
-    vim.cmd("split")
-  elseif layout == "tab" then
-    -- not `tabnew`: it leaves an empty buffer behind in the list
-    vim.cmd("tab split")
-  elseif vim.wo.winfixbuf then
-    -- a window that keeps its buffer (a tree, a list): beside it instead of nowhere
-    vim.cmd("split")
-  end
-  -- (a split takes the option along)
-  api.nvim_set_option_value("winfixbuf", false, { scope = "local", win = 0 })
-
+local function out_new_buffer(lines, layout, source_bufnr, asked)
   local buf = api.nvim_create_buf(true, false)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  api.nvim_win_set_buf(0, buf)
+  M.show(buf, layout, asked)
 
   if source_bufnr and api.nvim_buf_is_valid(source_bufnr) then
     local ft = api.nvim_get_option_value("filetype", { buf = source_bufnr })
@@ -121,7 +156,7 @@ end
 ---Deliver `lines` via `mode`.
 ---@param mode LanguageTranslateOutput
 ---@param lines string[]
----@param ctx { bufnr: integer, s: integer, e: integer, target?: string }
+---@param ctx { bufnr: integer, s: integer, e: integer, target?: string, asked?: Language.Translate.Asked }
 ---@return nil
 function M.apply(mode, lines, ctx)
   if mode == "replace" then
@@ -130,7 +165,7 @@ function M.apply(mode, lines, ctx)
     out_insert(ctx.bufnr, ctx.s, ctx.e, lines)
   elseif mode == "buffer" or mode == "vsplit" or mode == "split" or mode == "tab" then
     ---@cast mode "buffer"|"vsplit"|"split"|"tab"
-    out_new_buffer(lines, mode, ctx.bufnr)
+    out_new_buffer(lines, mode, ctx.bufnr, ctx.asked)
   elseif mode == "clipboard" then
     local text = table.concat(lines, "\n")
     -- `vim.fn.setreg("+", text)` does not raise when there is no clipboard
