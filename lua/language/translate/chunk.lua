@@ -351,6 +351,27 @@ local function has_text(result)
   return false
 end
 
+---@internal
+---The answer with one line per element, as the buffer calls need it. An element of a list as long as the request
+---stands for one sent line and stays one line; else (a `parse` that hands back the whole output as one string) a line
+---break separates lines.
+---@param result any[]
+---@param sent integer
+---@return any[]
+local function one_line_each(result, sent)
+  local out = {}
+  for _, text in ipairs(result) do
+    if type(text) ~= "string" or not text:find("\n", 1, true) then
+      out[#out + 1] = text
+    elseif #result == sent then
+      out[#out + 1] = (rtrim_ws(text):gsub("[ \t\r]*\n[ \t\r\n]*", " "))
+    else
+      vim.list_extend(out, vim.split((text:gsub("\r\n", "\n")), "\n", { plain = true }))
+    end
+  end
+  return out
+end
+
 local run_seq = 0
 
 ---A fresh id for one translation run. Engines that budget per run (the `ai` engine's bulk
@@ -500,6 +521,7 @@ function M.wrap(provider)
           fail(n, "the provider returned no lines")
           return
         end
+        result = one_line_each(result, #payload)
         if b.pieces then
           for _, text in ipairs(result) do
             if text ~= "" then
