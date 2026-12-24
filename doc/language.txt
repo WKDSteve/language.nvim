@@ -317,6 +317,10 @@ or `spell.max_file_lines`.
                 other configured providers' results are still shown; a
                 one-time-per-session notify warns that cspell's own
                 contribution is missing, rather than that being silent.
+                Without `spell.providers.trust_project_config` it does not run
+                a project's JavaScript/TypeScript configuration; with a cspell
+                before 10.1.1 it uses no project configuration at all. What is
+                left out is said once per project.
     harper/ltex grammar diagnostics from a running language server are
                 harvested and shown alongside spelling issues (kind = grammar).
     custom      escape hatch for a checker without a bundled adapter (cwd/path

@@ -49,4 +49,52 @@ function M.say_unused(tool, dir, file)
   )
 end
 
+---The file names cspell looks for in a folder, in its order: the ones it only reads, then the ones it runs.
+local CSPELL_DATA, CSPELL_CODE = {}, {}
+for _, name in ipairs({ ".cspell", "cspell", ".cSpell", "cSpell" }) do
+  for _, prefix in ipairs({ "", ".vscode/", ".config/" }) do
+    for _, ext in ipairs({ "json", "jsonc", "yaml", "yml" }) do
+      CSPELL_DATA[#CSPELL_DATA + 1] = ("%s%s.%s"):format(prefix, name, ext)
+    end
+  end
+end
+for _, prefix in ipairs({ "", ".config/" }) do
+  for _, name in ipairs({ "cspell.config", ".cspell.config" }) do
+    for _, ext in ipairs({ "json", "jsonc", "yaml", "yml", "toml" }) do
+      CSPELL_DATA[#CSPELL_DATA + 1] = ("%s%s.%s"):format(prefix, name, ext)
+    end
+    for _, ext in ipairs({ "mjs", "cjs", "js", "mts", "ts", "cts" }) do
+      CSPELL_CODE[#CSPELL_CODE + 1] = ("%s%s.%s"):format(prefix, name, ext)
+    end
+  end
+end
+
+---@type table<string, { [1]: string, [2]: string, [3]: boolean }|false>  per folder: live scans ask on every change
+local cspell_seen = {}
+
+---The nearest cspell configuration at or above `dir`.
+---@param dir string
+---@return string|nil dir, string|nil file, boolean|nil code whether it is a file cspell would run
+function M.cspell_config(dir)
+  if cspell_seen[dir] == nil then
+    cspell_seen[dir] = false
+    local at = dir
+    while at and not cspell_seen[dir] do
+      for i, names in ipairs({ CSPELL_DATA, CSPELL_CODE }) do
+        for _, name in ipairs(names) do
+          if not cspell_seen[dir] and vim.uv.fs_stat(at .. "/" .. name) then
+            cspell_seen[dir] = { at, name, i == 2 }
+          end
+        end
+      end
+      local up = vim.fs.dirname(at)
+      at = up ~= at and up or nil
+    end
+  end
+  local hit = cspell_seen[dir]
+  if hit then
+    return hit[1], hit[2], hit[3]
+  end
+end
+
 return M
