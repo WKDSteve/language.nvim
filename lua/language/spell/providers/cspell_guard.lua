@@ -319,7 +319,9 @@ function inspect(path, seen)
   if file then
     file:close()
   end
-  if not text then
+  -- cspell takes UTF-16 as well, with or without a byte order mark. Every ASCII letter holds a zero byte there, so a
+  -- word that is looked for below would not be found.
+  if not text or text:find("%z") then
     return UNREADABLE
   end
 

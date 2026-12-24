@@ -254,6 +254,15 @@ return function(H)
         }, name, name .. " with " .. one)
       end
     end
+    -- cspell decodes UTF-16, also without a byte order mark.
+    local wide = ('{ "cspell": { "import": ["./x.js"] } }'):gsub(".", "%0\0")
+    for mark, text in pairs({ ["\255\254"] = wide, [""] = wide, ["\254\255\0"] = wide:sub(1, -2) }) do
+      refused(
+        { ["package.json"] = mark .. text, ["x.js"] = "" },
+        "package.json",
+        "UTF-16 with a mark of " .. #mark .. " bytes"
+      )
+    end
     dir = project({ ["x.js"] = "" })
     if vim.uv.fs_symlink(dir .. "/x.js", dir .. "/cspell.json") then
       H.falsy(scan(dir, false), "a link to code is not judged by its name")
