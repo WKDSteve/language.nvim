@@ -13,6 +13,11 @@ local M = {}
 ---@field cancel fun(): nil    -- kill the process and drop the callback
 
 ---@internal
+---How long a process may take to end after SIGTERM before it is killed (ms); `jobstop()` waits as long.
+---@type integer
+M.KILL_AFTER_MS = 2000
+
+---@internal
 ---Characters that make an argument unsafe to hand to `cmd.exe /c`: libuv
 ---escapes an embedded quote as \" which cmd.exe does not understand (the quote
 ---state flips and a following `&` runs as a command), `%VAR%` is expanded even
@@ -122,11 +127,13 @@ function M.run(argv, opts)
     -- A spawn failure (ENOENT, ENAMETOOLONG on an oversized command line, ...)
     -- makes `vim.system` throw; report it through `on_done` like every other
     -- failure so a caller's progress display can never be left hanging.
+    local exited = false
     local spawned, proc = pcall(
       vim.system,
       argv,
       { text = true, cwd = opts.cwd, stdin = opts.stdin },
       function(o)
+        exited = true
         -- libuv reports a process that a signal ended (the OOM killer, a crash) as code 0 plus the signal;
         -- its output is cut short.
         local signal = o.signal or 0
@@ -142,14 +149,25 @@ function M.run(argv, opts)
       finish(false, "", "spawn failed: " .. msg)
       return job
     end
+    ---End the process: politely, and by force when it does not react (a handler that hangs, a signal ignored).
+    local function terminate()
+      pcall(function()
+        proc:kill("sigterm")
+      end)
+      vim.defer_fn(function()
+        if not exited then
+          pcall(function()
+            proc:kill("sigkill")
+          end)
+        end
+      end, M.KILL_AFTER_MS)
+    end
     job.cancel = function()
       cancelled = true
       if not finished then
         finished = true
         stop_timer()
-        pcall(function()
-          proc:kill("sigterm")
-        end)
+        terminate()
       end
     end
     local timeout_ms = opts.timeout_ms
@@ -160,9 +178,7 @@ function M.run(argv, opts)
         timer:start(timeout_ms, 0, function()
           vim.schedule(function()
             if not finished then
-              pcall(function()
-                proc:kill("sigterm")
-              end)
+              terminate()
               finish(false, "", "timeout")
             end
           end)
