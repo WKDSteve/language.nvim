@@ -99,6 +99,12 @@ per-scan cold start, and it's code-aware (understands identifiers/comments
 like the CLI does) and usable for live/buffer scanning, not just cwd/path.
 Requires `node` and `cspell` on the machine.
 
+Without `opts.spell.providers.trust_project_config` a project's
+JavaScript/TypeScript configuration is not run; its JSON, YAML or TOML one
+still counts. If such a file imports a JavaScript one, the check fails and says
+so. With a cspell before 10.1.1 no project configuration is used at all. What
+is left out is said once per project.
+
 - **Module:** `spell/providers/cspell_server.lua`, `node/cspell_server.js`
 - **Config:** `"cspell_server"` in `opts.spell.providers.buffer`
 

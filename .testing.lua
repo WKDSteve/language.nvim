@@ -45,11 +45,13 @@ return {
     -- translate_markdown_curl_spec runs a real curl against a loopback server inside the spec's own
     -- editor (no external network): the placeholder must survive the argv path of a real process.
     -- spell_codespell_project_config_spec runs the installed codespell on a fixture project.
+    -- spell_cspell_sidecar_trust_spec runs node/cspell_server.js with a stand-in of cspell-lib.
     -- translate_office_spec packs and unpacks a small fixture deck with the machine's zip tools.
     spawn = {
       "nvim",
       "curl",
       "codespell",
+      "node",
       "zzqqxx-nonexistent-executable-language-nvim",
       "tar",
       "zip",

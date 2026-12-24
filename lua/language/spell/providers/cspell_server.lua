@@ -10,9 +10,15 @@
 --- cspell-lib is ESM and resolves its bundled dictionaries relative to the
 --- process cwd, so the sidecar is spawned with cwd inside the cspell install
 --- (derived from `npm root -g`).
+---
+--- Without `spell.providers.trust_project_config` the configuration of the
+--- checked file's project cannot run code; what is left out is said once.
 
 require("language.@types")
 require("language.spell.@types")
+
+local project = require("language.spell.providers.project_config")
+local putil = require("language.spell.providers.util")
 
 local api = vim.api
 local fn = vim.fn
@@ -32,6 +38,7 @@ local state = {
   jid = nil, ---@type integer|nil
   ready = false,
   failed = false,
+  config = nil, ---@type string|nil  what it still reads of an untrusted project: "data" files or "none"
   starting = false,
   resolving = false,
   resolved = false,
@@ -149,6 +156,7 @@ local function handle_line(line)
       return -- too late, it is being stopped
     end
     state.ready = true
+    state.config = msg.config
     flush_start(true)
     return
   end
@@ -166,6 +174,9 @@ local function handle_line(line)
     if type(msg.issues) ~= "table" then
       -- No issues and "the check failed" must not look the same.
       local why = type(msg.error) == "string" and msg.error or "an answer without issues"
+      if why:find("Untrusted URL", 1, true) then
+        why = why .. "; spell.providers.trust_project_config = true lets it count"
+      end
       warn_once(
         ("cspell server: check failed (%s) -- showing results from other providers only"):format(
           why
@@ -315,6 +326,20 @@ local function ensure_started(cfg, cb)
   end)
 end
 
+---@internal
+---Say once per project that its cspell configuration is left out.
+---@param path string  name of the checked buffer
+---@return nil
+local function say_unused_config(path)
+  if path == "" or not putil.is_absolute(path) then
+    return
+  end
+  local dir, file, code = project.cspell_config(fn.fnamemodify(path, ":h"))
+  if dir and file and (code or state.config == "none") then
+    project.say_unused("cspell", dir, file)
+  end
+end
+
 -- ── Public: check a buffer scope ────────────────────────────────────────────
 
 ---Check the buffer of `scope` via the sidecar. Delivers issues through `cb`.
@@ -341,6 +366,10 @@ function M.check(scope, cfg, cb)
 
     local lines = api.nvim_buf_get_lines(bufnr, 0, -1, false)
     local path = api.nvim_buf_get_name(bufnr)
+    local trust = project.trusted(cfg)
+    if not trust then
+      say_unused_config(path)
+    end
     state.next_id = state.next_id + 1
     local id = state.next_id
 
@@ -399,11 +428,13 @@ function M.check(scope, cfg, cb)
       end)
     end
 
-    fn.chansend(
-      state.jid,
-      vim.json.encode({ id = id, text = table.concat(lines, "\n"), path = path, suggestions = true })
-        .. "\n"
-    )
+    fn.chansend(state.jid, vim.json.encode({
+      id = id,
+      text = table.concat(lines, "\n"),
+      path = path,
+      suggestions = true,
+      trust = trust,
+    }) .. "\n")
   end)
 
   return handle
