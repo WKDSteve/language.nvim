@@ -111,6 +111,16 @@ local function apply_lang(bufnr, lang)
   return prev
 end
 
+---@internal
+---Remember the buffers a publish went to, next to those of the sessions in other buffers.
+---@param bufs table<integer, true>
+---@return nil
+local function touch(bufs)
+  for bufnr in pairs(bufs) do
+    touched[bufnr] = true
+  end
+end
+
 -- ── Fix keymaps (buffer-local, session scope) ───────────────────────────────
 
 ---@internal
@@ -265,7 +275,7 @@ function M.refresh(bufnr)
   local issues = collect.scan(scope, cfg())
 
   list.clear({ [bufnr] = true })
-  touched = list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights)
+  touch(list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights))
 
   local use_trouble = cfg().ui and cfg().ui.view ~= "quickfix"
   list.refresh(issues, { use_trouble = use_trouble, source = SOURCE, title = "Spellcheck" })
@@ -351,7 +361,7 @@ function M.run(lang, scope)
         notify.info(("No spelling errors found (%s)"):format(scope_label))
         return
       end
-      touched = list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights)
+      touch(list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights))
       list.open(
         issues,
         { use_trouble = use_trouble, source = SOURCE, title = "Spellcheck: " .. scope_label }
@@ -398,7 +408,7 @@ function M.run(lang, scope)
     win = win,
   }
 
-  touched = list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights)
+  touch(list.publish(issues, SOURCE, cfg().max_highlights, cfg().highlights))
   attach_keymaps(bufnr)
   list.open(issues, { use_trouble = use_trouble, source = SOURCE, title = "Spellcheck" })
   notify.info(("%d spelling issue(s) found (%s)"):format(#issues, scope_label))
@@ -432,8 +442,18 @@ function M.clear()
   local bufnr = resolve_session_buf()
   local st = sessions[bufnr]
 
-  list.clear(touched)
-  touched = {}
+  -- A session in another buffer goes on, with its diagnostics.
+  ---@type table<integer, true>
+  local kept, dropped = {}, { [bufnr] = true }
+  for b in pairs(touched) do
+    if b ~= bufnr and sessions[b] then
+      kept[b] = true
+    else
+      dropped[b] = true
+    end
+  end
+  list.clear(dropped)
+  touched = kept
   -- The panel view (default UI) publishes diagnostics/highlights outside
   -- this module's session tracking (it can span buffers never registered in
   -- `sessions`/`touched`), so it needs its own explicit cleanup here too.
