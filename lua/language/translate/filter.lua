@@ -21,7 +21,7 @@ function M.translatable_ranges(bufnr, start_line, end_line)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, end_line, false)
   ---@type { s: integer, e: integer }[]
   local ranges = {}
-  local in_fence = false
+  local fence = 0 -- length of the backtick run that opened the block, 0 outside of one
   local cur_s, cur_e = nil, nil
 
   local function flush(last)
@@ -32,10 +32,17 @@ function M.translatable_ranges(bufnr, start_line, end_line)
   end
 
   for lnum, line in ipairs(lines) do
-    if line:match("^%s*```") then
-      in_fence = not in_fence
+    -- A fence opens with an info string without backticks ("```a``` b" is inline code), and it closes with a run
+    -- at least as long and nothing behind it.
+    local ticks, info = line:match("^%s*(```+)(.*)$")
+    if fence == 0 and ticks and not info:find("`", 1, true) then
+      fence = #ticks
       flush(lnum - 1)
-    elseif not in_fence then
+    elseif fence > 0 then
+      if ticks and #ticks >= fence and info:match("^%s*$") then
+        fence = 0
+      end
+    else
       -- outside a fenced block: track inline code / plain-text runs
       if line:find("`", 1, true) then
         flush(lnum - 1)
