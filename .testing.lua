@@ -79,7 +79,7 @@ return {
       -- the steps that depend on the platform: the windows and macOS legs run only these
       platform = { "suite", "conformance" },
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there
-      land = true,
+      land = { mac_later = true },
       -- one more ubuntu leg that runs only the suite, on the oldest Neovim the README names
       min_nvim = { version = "0.11.0", why = "the README and docs/requirements.md promise Neovim 0.11+" },
       publish = { why = "The CI of mdview.nvim checks this repository out at ci-verified" },
