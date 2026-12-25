@@ -88,6 +88,24 @@ return function(H)
     H.eq(panel_scope, nil, "no panel for a path that names nothing")
     H.contains(table.concat(said, "\n"), "path=<p>", "open_panel() says it, too")
 
+    -- a Lua call with the bare word "path" ----------------------------------------
+    config.setup({ spell = { default_scope = "buffer", ui = { view = "quickfix" } } })
+    for _, word in ipairs({ "path", "path=" }) do
+      said = {}
+      spell.run(nil, word)
+      H.contains(
+        table.concat(said, "\n"),
+        "path=<p>",
+        "run(nil, " .. word .. ") says what is missing"
+      )
+      H.excludes(table.concat(said, "\n"), "spelling", "and checks nothing")
+
+      panel_scope, said = nil, {}
+      spell.open_panel(word)
+      H.eq(panel_scope, nil, "no panel for open_panel(" .. word .. ")")
+      H.contains(table.concat(said, "\n"), "path=<p>", "open_panel(" .. word .. ") says it, too")
+    end
+
     -- removed options: accepted, without a message ---------------------------------
     said = {}
     local ok = pcall(config.setup, {
@@ -95,6 +113,7 @@ return function(H)
         ui = { preview = false, group_by = "none" },
         providers = { order = { "native" } },
       },
+      translate = { default_input = "clipboard" },
     })
     H.ok(ok, "setup() with the removed options does not fail")
     vim.wait(50)
@@ -103,6 +122,7 @@ return function(H)
     H.eq(config.get().spell.ui.preview, nil, "no default for spell.ui.preview")
     H.eq(config.get().spell.ui.group_by, nil, "no default for spell.ui.group_by")
     H.eq(config.get().spell.providers.order, nil, "no default for spell.providers.order")
+    H.eq(config.get().translate.default_input, nil, "no default for translate.default_input")
 
     vim.notify = orig_notify
     package.loaded["language.spell"] = real_spell

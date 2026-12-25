@@ -644,7 +644,6 @@ Defaults (abridged; see lua/language/config/DEFAULTS.lua): >lua
       translate = {
         engine = "google", fallback = { "google" },
         default_output = "popup",
-        default_input = "selection",  -- currently unused: no effect
         nocode_default = false, timeout_ms = 8000,
         deepl = { api_key = nil },
         files = { output = "suffix" },  -- :Translate cwd/path=<p> default

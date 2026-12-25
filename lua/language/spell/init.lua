@@ -365,6 +365,17 @@ local function default_scope()
   return (require("language.scope").parse({}, { default_kind = cfg().default_scope }))
 end
 
+---A scope word from the Lua facade. A bare "path" names no file, like the command's: `parse` would read it as an
+---unknown word and hand back the default scope.
+---@param word string
+---@return LanguageScope
+local function word_scope(word)
+  if word == "path" or word == "path=" then
+    return { kind = "path" }
+  end
+  return (require("language.scope").parse({ word }))
+end
+
 ---Run a spell check over `scope`. String scope kinds are also accepted for the
 ---Lua facade (`M.spellcheck`).
 ---@param lang? string
@@ -383,7 +394,7 @@ function M.run(lang, scope)
     elseif scope == "refresh" then
       return M.refresh()
     end
-    scope = require("language.scope").parse({ scope })
+    scope = word_scope(scope)
   end
   ---@cast scope LanguageScope|nil
   scope = scope or default_scope()
@@ -552,7 +563,7 @@ function M.open_panel(scope)
     return
   end
   if type(scope) == "string" then
-    scope = require("language.scope").parse({ scope })
+    scope = word_scope(scope)
   end
   ---@cast scope LanguageScope|nil
   scope = scope or default_scope()
