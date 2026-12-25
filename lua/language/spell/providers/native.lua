@@ -343,9 +343,11 @@ end
 
 ---@internal
 ---Iterate loaded, listed buffers whose path is under `prefix`. Cheap, but only
----sees buffers already open in this session. Neovim resolves the folder of a
----buffer's name, so a `prefix` that leads through a link is compared resolved
----as well (once, not per buffer; one on another computer is not looked at).
+---sees buffers already open in this session. Either side can lead through a
+---link: Neovim resolves the folder of a buffer's name, but not on Windows. So
+---`prefix` (once) and the folder of a buffer that is not below it as named
+---(once per folder) are compared resolved as well. The file itself is never
+---resolved, and nothing on another computer is looked at.
 ---@see M.scan_tree
 ---@param prefix string
 ---@param out LanguageSpellIssue[]
@@ -356,10 +358,9 @@ local function collect_loaded_under(prefix, out, cfg)
   local function stem(folder)
     return (slashes(folder):gsub("/+$", ""))
   end
-  local real = prefix
-  if not prefix:find("^[/\\][/\\]") then
-    real = require("lib.nvim.fs.normkey")(prefix)
-  end
+  local normkey = require("lib.nvim.fs.normkey")
+  local far = prefix:find("^[/\\][/\\]") ~= nil
+  local real = far and prefix or normkey(prefix)
   prefix, real = stem(prefix), stem(real)
   ---@param path string
   ---@param folder string
@@ -367,12 +368,27 @@ local function collect_loaded_under(prefix, out, cfg)
   local function within(path, folder)
     return path == folder or path:sub(1, #folder + 1) == folder .. "/"
   end
+  ---@type table<string, string> folder of a buffer's name -> the same resolved
+  local resolved = {}
+  ---@param name string
+  ---@return boolean
+  local function below(name)
+    if within(name, prefix) or within(name, real) then
+      return true
+    end
+    local folder, file = name:match("^(.*/)([^/]+)$")
+    -- a name with a scheme ("oil://...") is no path
+    if far or not folder or name:find("^//") or not name:find("^%a?:?/") then
+      return false
+    end
+    resolved[folder] = resolved[folder] or stem(normkey(folder))
+    return within(resolved[folder] .. "/" .. file, real)
+  end
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(bufnr) and api.nvim_buf_is_loaded(bufnr) then
       local bt = api.nvim_get_option_value("buftype", { buf = bufnr })
       local path = api.nvim_buf_get_name(bufnr)
-      local name = slashes(path)
-      if bt == "" and path ~= "" and (within(name, prefix) or within(name, real)) then
+      if bt == "" and path ~= "" and below(slashes(path)) then
         local ext = path:match("%.([^.]+)$")
         if not ext or TEXT_EXT[ext] then
           collect_buf_range(bufnr, 1, api.nvim_buf_line_count(bufnr), out, cfg)
