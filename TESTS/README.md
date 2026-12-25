@@ -98,6 +98,7 @@ testing perf .                               # the process starts of the sheets
 | `translate_init_spec.lua` | `translate.run`'s scope handling and buffer replace |
 | `translate_window_keymaps_option_spec.lua` | `translate.keymaps.window`: default keys, a moved key, a list, `false` for one action and for all, and the warning for two actions on one key |
 | `translate_window_keys_spec.lua` | the interactive window's keys against the real `ui.kit`: the target picker of `open()`, `<C-l>` retarget (title, refresh, empty target ignored), `<C-r>` reverse (nothing while the output is empty, output becomes input, next target asked), `<C-y>` copy and history record, `<C-h>` history entry, `q` close; picker, refresh and history file are recorders |
+| `translate_window_late_spec.lua` | an answer of the history or language list that comes when its translation window was closed is not taken by the one opened after it; no engine is asked |
 | `translate_motion_spec.lua` | the operator/motion entry point into translate |
 | `translate_files_spec.lua` | `translate.files.process`/`run` against a fake provider — suffix/replace/buffers output modes, error handling, and the early-return guards, all without reaching `ui.kit`'s file picker |
 | `thesaurus_spec.lua` | looking up and applying a synonym under the cursor, off the `ui.kit` picker branch |
@@ -113,6 +114,7 @@ testing perf .                               # the process starts of the sheets
 | `config_spec.lua` | the merge, and that `DEFAULTS` survives it unmutated |
 | `hover_spec.lua` | the word under the cursor as a hover.nvim float — the word finder, the target language, decline-vs-fail, the rate-limit failure path, and `on_request` registration (translate provider and hover.nvim both stubbed) |
 | `health_spec.lua` | `:checkhealth language` (`M.check()`) branch by branch: version/native-provider detection, every optional-tool present/absent pair (including the cspell-without-node middle case), the attached-grammar-client list, deepl-key resolution, the effective-config echo, and `check_hover()`'s four states — with every collaborator (tools, LSP clients, hover.nvim, which-key, `lib.nvim.deps.health`) stubbed or monkeypatched; also the old-lib.nvim case (no composer module: one warning, the tail skipped, no crash) and the ui.nvim line (warn without, ok with) |
+| `spell_late_jump_spec.lua` | jump and LSP fix from the panel and its menu, answered in another window: they act in the window the panel was opened in, and not at all (with a message) when that is closed or shows another buffer, or when the text was changed or its buffer is gone; list, menu and code action are stand-ins |
 | `spell_open_literal_spec.lua` | `item_menu.jump_to`: files are opened by their real names (a `$NAME`, a line break, a leading `+`, `%`, `#`, a backtick) |
 
 Adding one: write `TESTS/<name>_spec.lua` returning `function(H) ... end`, then

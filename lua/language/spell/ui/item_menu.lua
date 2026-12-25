@@ -57,18 +57,45 @@ local function replace_all(issue, word)
   return ok, count
 end
 
----Jump the current window to an issue's location. Public so the review panel
+---The window a jump goes to, and what it shows. The menus stay open while another window is entered, and the buffer of
+---that one is not to be replaced.
+---@class LanguageSpellAsked
+---@field win integer
+---@field buf integer
+
+---@return LanguageSpellAsked
+function M.asked_here()
+  return { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf() }
+end
+
+---Jump to an issue's location, in the window it was asked for in. Public so the review panel
 ---(`spell/ui/panel.lua`) can offer the same jump as a direct key, without
----going through the action menu.
+---going through the action menu. Nothing happens, and it is said, when that window is closed or shows another buffer,
+---or when the word or its buffer is gone.
 ---@param issue LanguageSpellIssue
----@return nil
-function M.jump_to(issue)
-  if issue.bufnr and api.nvim_buf_is_valid(issue.bufnr) then
+---@param asked? LanguageSpellAsked  # default: the current window
+---@return boolean jumped
+function M.jump_to(issue, asked)
+  asked = asked or M.asked_here()
+  if issue.lost or (issue.bufnr and not api.nvim_buf_is_loaded(issue.bufnr)) then
+    notify.warn(("'%s' is gone or was changed; not jumped to"):format(issue.word))
+    return false
+  end
+  local shown = api.nvim_win_is_valid(asked.win) and api.nvim_win_get_buf(asked.win)
+  if not shown or (shown ~= asked.buf and shown ~= issue.bufnr) then
+    notify.warn(
+      ("Not jumped to '%s': its window is closed or shows another buffer"):format(issue.word)
+    )
+    return false
+  end
+  api.nvim_set_current_win(asked.win)
+  if issue.bufnr then
     api.nvim_set_current_buf(issue.bufnr)
   elseif issue.path and issue.path ~= "" then
     require("lib.nvim.buffer.open_literal")(issue.path)
   end
   pcall(api.nvim_win_set_cursor, 0, { issue.lnum, math.max(0, issue.col - 1) })
+  return true
 end
 
 ---@internal
@@ -101,9 +128,12 @@ end
 ---schedules `on_done` so the panel refreshes after a fix is applied.
 ---@param issue LanguageSpellIssue
 ---@param on_done fun()
+---@param asked LanguageSpellAsked
 ---@return nil
-local function apply_lsp_fix(issue, on_done)
-  M.jump_to(issue)
+local function apply_lsp_fix(issue, on_done, asked)
+  if not M.jump_to(issue, asked) then
+    return
+  end
   local ok = pcall(vim.lsp.buf.code_action)
   if not ok then
     notify.warn("No LSP client provides code actions here")
@@ -124,8 +154,10 @@ end
 ---for display).
 ---@param issue LanguageSpellIssue
 ---@param on_done fun()
+---@param asked? LanguageSpellAsked  # the window for a jump, default: the current one
 ---@return { id: string, label: string, action: fun() }[]
-function M._items(issue, on_done)
+function M._items(issue, on_done, asked)
+  asked = asked or M.asked_here()
   local function done_msg(ok, err, ok_msg)
     if ok then
       notify.info(ok_msg)
@@ -157,7 +189,7 @@ function M._items(issue, on_done)
       id = "jump",
       label = "Jump to location",
       action = function()
-        M.jump_to(issue)
+        M.jump_to(issue, asked)
       end,
     },
   }
@@ -171,7 +203,7 @@ function M._items(issue, on_done)
         id = "lsp_fix",
         label = "Apply LSP fix…",
         action = function()
-          apply_lsp_fix(issue, on_done)
+          apply_lsp_fix(issue, on_done, asked)
         end,
       },
     }
@@ -239,17 +271,19 @@ end
 ---Open the action menu for `issue`. `on_done` runs after any mutating action.
 ---@param issue LanguageSpellIssue
 ---@param on_done fun()|nil
+---@param asked? LanguageSpellAsked  # the window for a jump, default: the current one
 ---@return nil
-function M.open(issue, on_done)
+function M.open(issue, on_done, asked)
+  asked = asked or M.asked_here()
   on_done = on_done or function() end
   local title = is_grammar(issue) and (issue.message or issue.word) or issue.word
-  local items = M._items(issue, on_done)
+  local items = M._items(issue, on_done, asked)
   -- The menu, too, is open as long as it is: the action runs for the issue where it stands by then. (The menu does not
   -- say when it is dismissed; what is held then stays in the buffer as invisible marks.)
   local release = actions.hold(issue)
   for i, item in ipairs(items) do
     item.action = function()
-      M._items(release(), on_done)[i].action()
+      M._items(release(), on_done, asked)[i].action()
     end
   end
   kit.menu({ title = title, items = items })

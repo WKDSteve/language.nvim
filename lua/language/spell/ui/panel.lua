@@ -137,8 +137,10 @@ end
 ---@param scope LanguageScope
 ---@param cfg LanguageSpellCfg
 ---@param issues LanguageSpellIssue[]
+---@param asked LanguageSpellAsked
+---@param outdated fun(issue: LanguageSpellIssue): boolean  # says so and scans again
 ---@return nil
-local function attach_panel_keymaps(bufnr, scope, cfg, issues)
+local function attach_panel_keymaps(bufnr, scope, cfg, issues, asked, outdated)
   local mo = { buffer = bufnr, nowait = true }
 
   for _, entry in ipairs(PANEL_KEYMAPS) do
@@ -152,10 +154,10 @@ local function attach_panel_keymaps(bufnr, scope, cfg, issues)
 
         local on_done = function()
           vim.schedule(function()
-            M.open(scope, cfg)
+            M.open(scope, cfg, asked)
           end)
         end
-        local items = item_menu._items(issue, on_done)
+        local items = item_menu._items(issue, on_done, asked)
 
         local found
         for _, it in ipairs(items) do
@@ -167,6 +169,10 @@ local function attach_panel_keymaps(bufnr, scope, cfg, issues)
 
         kit.chooser.close()
         if found then
+          -- these two go to a position; the others are about the word alone
+          if (entry.id == "jump" or entry.id == "lsp_fix") and outdated(issue) then
+            return
+          end
           found.action()
         else
           notify.info(("Not available for '%s'"):format(issue.word))
@@ -183,10 +189,12 @@ end
 ---happens in the gather callback.
 ---@param scope LanguageScope
 ---@param cfg LanguageSpellCfg
+---@param asked? LanguageSpellAsked  # the window for a jump, default: the current one
 ---@return nil
-function M.open(scope, cfg)
+function M.open(scope, cfg, asked)
+  asked = asked or item_menu.asked_here()
   collect.gather(scope, cfg, function(issues)
-    M._render(scope, cfg, issues)
+    M._render(scope, cfg, issues, asked)
   end)
 end
 
@@ -194,8 +202,10 @@ end
 ---@param scope LanguageScope
 ---@param cfg LanguageSpellCfg
 ---@param issues LanguageSpellIssue[]
+---@param asked? LanguageSpellAsked  # default: the current window
 ---@return nil
-function M._render(scope, cfg, issues)
+function M._render(scope, cfg, issues, asked)
+  asked = asked or item_menu.asked_here()
   if #issues == 0 then
     notify.info("No spelling issues — nothing to review")
     list.clear()
@@ -238,6 +248,22 @@ function M._render(scope, cfg, issues)
     end
   end
 
+  ---@param issue LanguageSpellIssue
+  ---@return boolean
+  local function outdated(issue)
+    local tick = ticks[issue.bufnr]
+    if
+      not tick
+      or not vim.api.nvim_buf_is_valid(issue.bufnr)
+      or vim.api.nvim_buf_get_changedtick(issue.bufnr) == tick
+    then
+      return false
+    end
+    notify.info("The text was changed while the list was open: scanned again")
+    M.open(scope, cfg, asked)
+    return true
+  end
+
   local surf = kit.select({
     items = rows,
     title = title,
@@ -246,28 +272,21 @@ function M._render(scope, cfg, issues)
       if not issue then
         return
       end
-      local tick = ticks[issue.bufnr]
-      if
-        tick
-        and vim.api.nvim_buf_is_valid(issue.bufnr)
-        and vim.api.nvim_buf_get_changedtick(issue.bufnr) ~= tick
-      then
-        notify.info("The text was changed while the list was open: scanned again")
-        M.open(scope, cfg)
+      if outdated(issue) then
         return
       end
       item_menu.open(issue, function()
         -- Re-scan and re-open so the list reflects the mutation.
         vim.schedule(function()
-          M.open(scope, cfg)
+          M.open(scope, cfg, asked)
         end)
-      end)
+      end, asked)
     end,
     on_cancel = M.clear,
   })
 
   if surf then
-    attach_panel_keymaps(surf.bufnr, scope, cfg, issues)
+    attach_panel_keymaps(surf.bufnr, scope, cfg, issues, asked, outdated)
   end
 end
 
