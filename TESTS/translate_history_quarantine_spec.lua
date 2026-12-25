@@ -22,7 +22,29 @@ local function without_quarantine(fn)
   local name = "lib.nvim.fs.quarantine"
   local loaded, preload = package.loaded[name], package.preload[name]
   package.loaded[name] = nil
+  -- lib.nvim.fs.may_replace holds its own reference to it, so that one has to be loaded anew
+  local dependent = "lib.nvim.fs.may_replace"
+  local kept = package.loaded[dependent]
+  package.loaded[dependent] = nil
   package.preload[name] = function()
+    error("not there")
+  end
+  local ok, err = pcall(fn)
+  package.loaded[name], package.preload[name] = loaded, preload
+  package.loaded[dependent] = kept
+  assert(ok, err)
+end
+
+---Run `fn` with `require("lib.nvim.fs.may_replace")` answering `module`, or failing when it is nil (an older
+---lib.nvim).
+local function with_lib_may_replace(module, fn)
+  local name = "lib.nvim.fs.may_replace"
+  local loaded, preload = package.loaded[name], package.preload[name]
+  package.loaded[name] = nil
+  package.preload[name] = function()
+    if module then
+      return module
+    end
     error("not there")
   end
   local ok, err = pcall(fn)
@@ -101,6 +123,27 @@ return function(H)
   write(path, partly)
   record(fresh(), "f")
   H.eq(read(path .. ".corrupt.4"), partly, "a partly usable file is kept")
+
+  -- lib.nvim.fs.may_replace decides whether the file may be written
+  local held = '[{"input":["held"],"output":["x"],"target":"FR","time":1}]'
+  write(path, held)
+  with_lib_may_replace(function()
+    return false, nil, "lib says no"
+  end, function()
+    record(fresh(), "g")
+  end)
+  H.eq(read(path), held, "lib.nvim.fs.may_replace is asked and obeyed")
+
+  -- an older lib.nvim copies nothing: a broken file stays, a healthy one is saved
+  with_lib_may_replace(nil, function()
+    write(path, "{ broken five")
+    record(fresh(), "h")
+    H.eq(read(path), "{ broken five", "a broken file is not replaced without the lib check")
+    H.eq(read(path .. ".corrupt.5"), nil, "with no copy made")
+    write(path, held)
+    record(fresh(), "i")
+    H.contains(read(path), '"i"', "a healthy file is still saved")
+  end)
 
   package.loaded["language.translate.history"] = nil
   config.setup({})
