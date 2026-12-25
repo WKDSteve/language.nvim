@@ -86,12 +86,21 @@ return function(H)
 
     for _, engine in ipairs({ "google", "deepl" }) do
       -- in flight: the text is in no file of Neovim's temporary folder either
+      local there = {}
+      for _, name in ipairs(vim.fn.readdir(vim.fs.dirname(dir))) do
+        there[name] = true
+      end
       fake_curl('ls "$(dirname "$d")" > "$d/files"\nexit 7')
       local ok, message = translate(engine)
       H.eq(ok, false, engine .. ": a failed request is reported")
       private(read("argv"), engine .. " argv")
       private(tostring(message), engine .. " plain failure")
-      H.eq(vim.trim(read("files")), vim.fs.basename(dir), engine .. ": no file is written")
+      local listed = vim.split(vim.trim(read("files")), "\n")
+      H.ok(vim.tbl_contains(listed, vim.fs.basename(dir)), engine .. ": the folder was listed")
+      local new = vim.tbl_filter(function(name)
+        return not there[name]
+      end, listed)
+      H.eq(table.concat(new, ", "), "", engine .. ": no file is written")
 
       -- the bytes arrive as they are
       local sent = read("stdin")
