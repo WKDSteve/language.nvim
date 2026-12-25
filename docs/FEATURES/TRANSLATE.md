@@ -583,6 +583,11 @@ translate the exact byte span (multibyte-safe via `getregionpos`) and
 replace it in place, rather than falling back to whole-line replacement.
 Line-wise and block-wise selections still use the line range.
 
+This holds for the keymaps (`translate.keymaps.operator` and
+`translate.keymaps.visual`, see below). A command gets whole lines from Neovim:
+`:'<,'>Translate` and `:'<,'>TranslateReplace` work on every line the selection
+touches, also when only a few words of it are selected.
+
 - **Module:** `translate/init.lua` (`run_region`)
 
 ## Motion/visual translate maps
