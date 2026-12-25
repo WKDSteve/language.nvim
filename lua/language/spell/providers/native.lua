@@ -335,7 +335,9 @@ end
 
 ---@internal
 ---Iterate loaded, listed buffers whose path is under `prefix`. Cheap, but only
----sees buffers already open in this session.
+---sees buffers already open in this session. Neovim resolves the folder of a
+---buffer's name, so a `prefix` that leads through a link is compared resolved
+---as well (once, not per buffer; one on another computer is not looked at).
 ---@see M.scan_tree
 ---@param prefix string
 ---@param out LanguageSpellIssue[]
@@ -343,11 +345,17 @@ end
 ---@return nil
 local function collect_loaded_under(prefix, out, cfg)
   prefix = prefix:gsub("[/\\]+$", "")
+  local real = prefix
+  if not prefix:find("^[/\\][/\\]") then
+    real = require("lib.nvim.fs.normkey")(prefix)
+  end
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(bufnr) and api.nvim_buf_is_loaded(bufnr) then
       local bt = api.nvim_get_option_value("buftype", { buf = bufnr })
       local path = api.nvim_buf_get_name(bufnr)
-      if bt == "" and path ~= "" and path:sub(1, #prefix) == prefix then
+      local inside = path:sub(1, #prefix) == prefix
+        or real ~= "" and path:sub(1, #real):gsub("\\", "/") == real
+      if bt == "" and path ~= "" and inside then
         local ext = path:match("%.([^.]+)$")
         if not ext or TEXT_EXT[ext] then
           collect_buf_range(bufnr, 1, api.nvim_buf_line_count(bufnr), out, cfg)
