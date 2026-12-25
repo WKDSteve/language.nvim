@@ -29,10 +29,10 @@ language.nvim bundles three text-language tools behind a small set of commands:
     :TranslateReplace   translate a range/selection and replace it in place
     :TranslateOffice    translate a .pptx / .docx into a copy next to it
 
-It is built on lib.nvim as a hard dependency — including for UI (the
-translation popup, pickers, menus use `ui.kit`). Translation is
-native — no external Neovim plugin is required; only `curl` (the default
-Google engine is keyless and works out of the box).
+It is built on lib.nvim as a hard dependency; the UI (translation popup,
+spell panel, pickers) is `ui.kit` from ui.nvim. Translation is native — no
+translation plugin is required; only `curl` (the default Google engine is
+keyless and works out of the box).
 
 Both domains share one explicit scope model (|language-scoping|) and run
 long/blocking work asynchronously with cancellation and timeouts.
@@ -43,6 +43,8 @@ long/blocking work asynchronously with cancellation and timeouts.
     - Neovim >= 0.11 (as lib.nvim)
     - WKDSteve/lib.nvim
     - curl (for translation)
+    - WKDSteve/ui.nvim: the default :Translate popup, the spell panel and
+      the pickers need it; everything else works without it
     - Optional: folke/trouble.nvim (nicer list; pcall-guarded)
     - Optional spell CLIs: typos, cspell, codespell
     - Optional grammar LSP: harper_ls, ltex
@@ -57,7 +59,7 @@ long/blocking work asynchronously with cancellation and timeouts.
 Call once. See |language-config| for the full option tree. With lazy.nvim: >lua
     {
       "WKDSteve/language.nvim",
-      dependencies = { "WKDSteve/lib.nvim", "folke/trouble.nvim" },
+      dependencies = { "WKDSteve/lib.nvim", "WKDSteve/ui.nvim", "folke/trouble.nvim" },
       event = "VeryLazy",
       config = function() require("language").setup({}) end,
     }
@@ -650,7 +652,9 @@ Defaults (abridged; see lua/language/config/DEFAULTS.lua): >lua
 >vim
     :checkhealth language
 <
-Reports Neovim/lib.nvim availability, spell provider tools, grammar LSP
-clients, curl and DeepL key status, and 'spelllang'.
+Reports Neovim/lib.nvim/ui.nvim availability, spell provider tools, grammar
+LSP clients, the translate engines (curl, DeepL key, `trans`, `ai`),
+configuration and 'spelllang', which-key, the declared tools and the
+hover.nvim integration.
 
 vim:tw=78:ts=8:ft=help:norl:
