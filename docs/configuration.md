@@ -11,7 +11,8 @@ require("language").setup({
   -- without hover.nvim installed. See docs/FEATURES/HOVER.md.
   hover = true,
   spell = {
-    default_scope = "buffer",    -- "buffer" | "visible" | "cwd" | "path" (setup() refuses anything else)
+    default_scope = "buffer",    -- "buffer" | "visible" | "cwd" | "path" (setup() refuses anything else);
+                                 -- used by the panel key and Lua calls without a scope, not by :Spellcheck
     live = false,                -- true = continuous inline diagnostics while typing
     live_scope = "visible",      -- "visible" (visible range only) | "buffer"
     scan_debounce_ms = 400,
@@ -48,6 +49,7 @@ require("language").setup({
     -- independent of vim.diagnostic.config().
     highlights = { enable = false, style = "underline" }, -- style: "underline"|"undercurl"
 
+    -- `panel` is global; `next`/`fix`/`fix1` are bound only during a quickfix session (ui.view = "quickfix")
     keymaps = { panel = "<leader>ss", next = "]s", fix = "<leader>z=", fix1 = "<leader>z1" },
   },
   translate = {
