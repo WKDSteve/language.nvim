@@ -1,7 +1,8 @@
 # Configuration
 
 `setup()` merges over the defaults (see `lua/language/config/DEFAULTS.lua`).
-Excerpt:
+The options and their defaults
+(`custom` hooks and `nil` values are shown commented out):
 
 ```lua
 require("language").setup({
@@ -10,6 +11,9 @@ require("language").setup({
   -- trigger -- every answer is a network request carrying that word. A no-op
   -- without hover.nvim installed. See docs/FEATURES/HOVER.md.
   hover = true,
+  -- Master switch of every keymap the plugin binds; `keymaps = false` is the same as
+  -- `{ enable = false }`. See docs/BINDINGS.md.
+  keymaps = { enable = true },
   spell = {
     default_scope = "buffer",    -- "buffer" | "visible" | "cwd" | "path" (setup() refuses anything else);
                                  -- used without a scope word and a range (:Spellcheck, panel key, Lua);
@@ -17,7 +21,14 @@ require("language").setup({
     live = false,                -- true = continuous inline diagnostics while typing
     live_scope = "visible",      -- "visible" (visible range only) | "buffer"
     scan_debounce_ms = 400,
+    filetypes = { "markdown", "text", "gitcommit", "tex", "rst", "asciidoc", "help" },
     providers = {
+      buffer = { "native", "lsp" },
+      cwd = { "typos", "native" },          -- a CLI is preferred for a tree scan
+      native = { spelllang = nil },          -- nil = Vim's 'spelllang'
+      lsp = { enable = true, servers = { "harper_ls", "ltex" } },
+      -- custom = { cmd = function(scope, cfg) ... end, parse = function(out, base) ... end },
+      -- used when "custom" is listed in `providers.cwd`
       -- true: the codespell/cspell configuration of the checked project counts.
       -- It is somebody else's file; see docs/FEATURES/SPELL.md.
       trust_project_config = false,
@@ -29,7 +40,14 @@ require("language").setup({
       -- buffer. There is no completion signal to hook, so this is a guess at
       -- the server's latency -- raise it for a slow one.
       lsp_refresh_delay_ms = 500,
+      dedupe = true,
     },
+    dictionary = {
+      ignore_file = vim.fn.stdpath("state") .. "/language/spell_ignore.txt",
+      use_spellfile = true,
+      replace_all = true,     -- apply a suggestion to all identical errors in scope
+    },
+    guard = { block_write_on_error = false }, -- true = abort :w on spelling errors (docs/BINDINGS.md)
 
     -- Code features
     word_split = { enable = true, min_length = 4 }, -- split CamelCase/snake_case into sub-words
@@ -56,6 +74,8 @@ require("language").setup({
     engine = "google",           -- "google" (keyless) | "deepl" | "shell" | "ai" | "custom"
     fallback = { "google" },     -- engine chain used if the selected engine is unavailable or its request fails (only listed engines are tried)
     default_output = "popup",    -- popup | replace | buffer | vsplit | split | tab | insert | clipboard | notify
+    default_langs = { "EN", "DE", "FR", "ZH", "JA" },
+    nocode_default = false,
     default_target = nil,        -- fixed target language for motion/visual maps; nil = selection
                                  -- (the hover falls back to "EN" instead: it has nowhere to ask from)
     timeout_ms = 8000,           -- per request: a large input is split into several, each gets this budget
@@ -79,6 +99,7 @@ require("language").setup({
     keymaps = {
       operator = false,
       visual = false,
+      to = {},           -- one key per forced target language, e.g. { EN = "<lhs>" }
       -- keys inside `:Translate!`; per action a key, a list or false (window = false: none)
       window = { close = { "q", "<Esc>" }, close_insert = "<C-c>", retarget = "<C-l>",
                  reverse = "<C-r>", history = "<C-h>", copy = "<C-y>" },
@@ -86,6 +107,19 @@ require("language").setup({
     -- custom = { cmd = function(lines, target) return { "trans", "-b", ... } end,
     --           parse = function(out) return vim.split(out, "\n") end,
     --           max_bytes = nil },  -- raise the block budget if cmd does not put the text in argv
+    -- :Translate history picker and <C-h> in the translate window
+    history = {
+      enable = true,
+      max = 50,
+      persist = false,   -- true = also save to disk across sessions
+      file = vim.fn.stdpath("state") .. "/language/translate_history.json",
+    },
+    -- :Translate cwd / path=<p> (several files); `--files=<mode>` overrides `output`
+    files = {
+      output = "suffix",  -- suffix (name.<TARGET>.ext) | replace | buffers
+      extensions = { "md", "markdown", "txt", "text", "rst", "adoc", "asciidoc", "tex", "org", "srt", "vtt" },
+      max_kb = 512,
+    },
   },
   thesaurus = {
     enable = true,
