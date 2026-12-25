@@ -86,6 +86,8 @@ defaulting to the whole-buffer scope.
         path=<p>    a file or directory
         clear       end the session, remove diagnostics
         refresh     re-scan the current buffer session
+    A range checks only those lines. Without a scope word and a range the
+    whole buffer is checked, whatever `spell.default_scope` says.
     Examples: >
         :Spellcheck
         :Spellcheck en cwd
@@ -99,17 +101,19 @@ defaulting to the whole-buffer scope.
     focusable, closable (q/<Esc>) `ui.kit` float near the cursor —
     scroll/yank freely, nothing is written back). Options:
         --nocode            skip fenced code blocks and inline-code lines
-                            (only takes effect together with --output=replace)
+                            (replace mode only: --output=replace or
+                            `translate.default_output = "replace"`)
         --output=<mode>     popup (default) | replace | buffer | vsplit
                             | split | tab | insert | clipboard | notify
         --files=<mode>      output mode when scope is cwd/path=<p> — see
                             |language-translate-files|
         --force             overwrite existing files without asking (scope
                             cwd/path=<p>)
-        scope               selection (default with a range) | buffer | cwd
-                            | path=<p> (a file or directory) | cword (the
-                            word under the cursor,
-                            character-exact through `run_region`)
+        scope               selection (default with a range) | buffer (default
+                            without one) | visible (the lines in the window)
+                            | cwd | path=<p> (a file or directory) | cword
+                            (the word under the cursor, character-exact
+                            through `run_region`)
     Examples: >
         :Translate DE cword           " the word under the cursor, in the popup
         :'<,'>Translate DE            " popup near the cursor, buffer untouched
@@ -134,8 +138,9 @@ defaulting to the whole-buffer scope.
     name/behavior matches the classic `:TranslateReplace`). Always replaces;
     there is no `--output=`. `--nocode` skips fenced code blocks and
     inline-code lines. `scope` is `selection` (default with a range) |
-    `buffer` | `cwd` | `path=<p>` — for `cwd`/`path=<dir>` this picks and
-    overwrites multiple files in place, for `path=<file>` that one file
+    `buffer` | `visible` | `cword` | `cwd` | `path=<p>` — for
+    `cwd`/`path=<dir>` this picks and overwrites multiple files in place,
+    for `path=<file>` that one file
     (both with a confirmation prompt, none with [!]), see
     |language-translate-files|.
     Examples: >
@@ -585,6 +590,8 @@ to false to replace only the exact occurrence.
 
 After each action the panel re-scans and re-opens. Set `view = "quickfix"` for
 the classic diagnostics + quickfix/Trouble session flow with z= fixing.
+The session keys `spell.keymaps.fix`, `fix1` and `next` are bound only in such
+a quickfix session, not while the panel (`view = "picker"`) is used.
 
                                                      *language-spell-highlights*
 Buffer highlights (opt-in)~
