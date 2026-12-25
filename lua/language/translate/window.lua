@@ -161,11 +161,13 @@ end
 ---Open a picker to change the target language.
 ---@return nil
 local function pick_retarget()
+  local asked = state
   require("ui.kit").select({
     items = cfg().default_langs or { "EN", "DE" },
     title = "Translate to…",
     on_select = function(item)
-      if type(item) == "string" and item ~= "" then
+      -- another translation window than the one it was asked in has its own language
+      if state == asked and type(item) == "string" and item ~= "" then
         M.retarget(item)
       end
     end,
@@ -193,8 +195,9 @@ end
 ---Open the translation-history picker; load the chosen entry into the window.
 ---@return nil
 function M.history()
+  local asked = state
   require("language.translate.history").pick(function(entry)
-    if not (state.input_buf and api.nvim_buf_is_valid(state.input_buf)) then
+    if state ~= asked or not (state.input_buf and api.nvim_buf_is_valid(state.input_buf)) then
       return
     end
     api.nvim_buf_set_lines(state.input_buf, 0, -1, false, entry.input or {})
