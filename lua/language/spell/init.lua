@@ -252,14 +252,26 @@ end
 ---@return nil
 function M.fix_current()
   local bufnr = api.nvim_get_current_buf()
-  vim.cmd("normal! z=")
-  vim.defer_fn(function()
-    if not buf_valid(bufnr) then
+  -- Not `:normal! z=`: that ends where its keys end, so the menu would be cancelled before a number can be typed.
+  -- "i": in front of keys typed ahead, which are the answer.
+  api.nvim_feedkeys("z=", "ni", false)
+  local function advance()
+    if not buf_valid(bufnr) or not sessions[bufnr] then
+      return
+    end
+    -- The menu is still open: moving the cursor now would move it under the replacement.
+    local mode = api.nvim_get_mode()
+    if mode.blocking or mode.mode ~= "n" then
+      vim.defer_fn(advance, 60)
+      return
+    end
+    if api.nvim_get_current_buf() ~= bufnr then
       return
     end
     M.refresh(bufnr)
     M.goto_next()
-  end, 60)
+  end
+  vim.defer_fn(advance, 60)
 end
 
 ---@type fun(bufnr: integer)
