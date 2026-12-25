@@ -248,6 +248,18 @@ local function check_config()
 end
 
 ---@internal
+---Reports whether trouble.nvim is installed: without it the spell list silently uses quickfix.
+---@return nil
+local function check_trouble()
+  start_s("trouble.nvim (optional)")
+  if pcall(require, "trouble") then
+    ok_s("trouble.nvim installed — the :Spellcheck list opens in it (unless ui.view = quickfix)")
+  else
+    info_s("trouble.nvim not found (optional; the :Spellcheck list opens in quickfix instead)")
+  end
+end
+
+---@internal
 ---Reports whether which-key is installed for group labels.
 ---@return nil
 local function check_which_key()
@@ -359,6 +371,7 @@ function M.check()
   check_translate()
   check_config()
   check_which_key()
+  check_trouble()
   check_hover()
   check_lib_deps()
 

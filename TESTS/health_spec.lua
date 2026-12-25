@@ -158,6 +158,7 @@ return function(H)
     H.contains(text(), "'spelllang' = en", "and the current 'spelllang'")
     H.contains(text(), "hover.nvim not installed", "hover.nvim is not on this test's runtimepath")
     H.contains(text(), "which-key not found", "neither is which-key")
+    H.contains(text(), "info: trouble.nvim not found", "nor trouble.nvim")
     H.contains(
       text(),
       "deps_health.report_for: language.nvim",
