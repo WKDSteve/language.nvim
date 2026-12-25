@@ -64,11 +64,40 @@ local function usable(decoded)
 end
 
 ---@internal
+---A list in which every entry can be used: the next save writes only the usable ones, so anything else has to be
+---copied aside first.
 ---@param raw string
 ---@return boolean
 local function is_history(raw)
   local decoded = require("lib.nvim.json").decode((raw:gsub("^\239\187\191", "")))
-  return type(decoded) == "table"
+  return type(decoded) == "table" and vim.islist(decoded) and #usable(decoded) == #decoded
+end
+
+--- The ring was built without what the file holds, because the file could not be read. Nothing is written until it
+--- has been read and merged in.
+local blind = false
+
+---@internal
+---@param file string
+---@return Language.TranslateHistoryEntry[]|nil entries
+---@return boolean unread  the file is there but cannot be read
+local function read_disk(file)
+  local stat, _, code = (vim.uv or vim.loop).fs_stat(file)
+  if not stat then
+    return nil, code ~= "ENOENT"
+  end
+  local decoded, err = json.read(file)
+  if type(decoded) == "table" then
+    return usable(decoded), false
+  end
+  return nil, tostring(err):find("^read failed") ~= nil
+end
+
+---@internal
+---@param e Language.TranslateHistoryEntry
+---@return string
+local function entry_key(e)
+  return table.concat(e.input or {}, "\n") .. "\0" .. tostring(e.target)
 end
 
 ---@internal
@@ -130,9 +159,11 @@ local function ensure_loaded()
     return ring
   end
   ring = {}
+  blind = false
   local h = hcfg()
   if h.persist and h.file and vim.fn.filereadable(h.file) == 1 then
-    local decoded = json.read(h.file)
+    local decoded, read_error = json.read(h.file)
+    blind = decoded == nil and tostring(read_error):find("^read failed") ~= nil
     if type(decoded) == "table" then
       ring = usable(decoded)
     else
@@ -143,6 +174,9 @@ local function ensure_loaded()
         notify.warn(("translation history is not readable and is not overwritten: %s"):format(kerr))
       end
     end
+  elseif h.persist and h.file and h.file ~= "" then
+    local _, unread = read_disk(h.file)
+    blind = unread
   end
   return ring
 end
@@ -157,8 +191,18 @@ local function save(entries)
     return
   end
   -- another Neovim may have left a broken file since it was read: keep its bytes first
-  local safe, _, kerr = may_replace(h.file, is_history)
+  local safe, backup, kerr
+  if blind then
+    safe, kerr = false, "the file could not be read"
+  else
+    safe, backup, kerr = may_replace(h.file, is_history)
+  end
+  if backup then
+    notify.warn(("translation history was damaged, backed up to %s"):format(backup))
+  end
   if not safe then
+    -- memory may not be all there is to the file: read it again before the next write
+    blind = true
     unsaved = true
     notify.warn(
       ("translation history not saved, %s stays as it is: %s"):format(h.file, tostring(kerr))
@@ -175,13 +219,32 @@ end
 local function current()
   local r = ensure_loaded()
   local h = hcfg()
-  if h.persist and h.file and not unsaved and vim.fn.filereadable(h.file) == 1 then
-    local decoded = json.read(h.file)
-    if type(decoded) == "table" then
-      r = usable(decoded)
+  if not (h.persist and h.file and h.file ~= "" and (blind or not unsaved)) then
+    return r
+  end
+  local disk, unread = read_disk(h.file)
+  if unread then
+    blind = true
+    return r
+  end
+  if disk then
+    if blind then
+      -- what this session recorded meanwhile stays in front of what the file holds
+      local seen = {}
+      for _, e in ipairs(r) do
+        seen[entry_key(e)] = true
+      end
+      for _, e in ipairs(disk) do
+        if not seen[entry_key(e)] then
+          r[#r + 1] = e
+        end
+      end
+    else
+      r = disk
       ring = r
     end
   end
+  blind = false
   return r
 end
 
@@ -227,6 +290,8 @@ function M.clear()
   ---@type Language.TranslateHistoryEntry[]
   local cleared = {}
   ring = cleared
+  -- clearing is wanted whatever the file holds; an unreadable one is still left alone by `save`
+  blind = false
   save(cleared)
 end
 
