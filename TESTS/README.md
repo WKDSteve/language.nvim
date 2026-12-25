@@ -63,6 +63,7 @@ testing perf .                               # the process starts of the sheets
 | `native_spec.lua` | the native `:spellgood`/`z=`-backed provider |
 | `collect_spec.lua` | gathering issues across providers/scopes and de-duplicating them |
 | `spell_ui_spec.lua` | `ui/highlights.lua` and `ui/list.lua` — diagnostic namespace, the per-buffer `max` cap |
+| `spell_default_scope_spec.lua` | `:Spellcheck`, the panel key and Lua calls without a scope take `spell.default_scope`; "path" without a path says what is missing; removed options are accepted by `setup()` |
 | `spell_folder_boundary_spec.lua` | the open buffers of `proj` are not those of `proj2`; a root has everything below it |
 | `spell_linked_folder_spec.lua` | the open buffers of a folder that is reached through a link |
 | `spell_link_named_buffer_spec.lua` | the open buffers that have the name of a link to the folder, as on Windows; the working directory, too |

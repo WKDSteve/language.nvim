@@ -227,6 +227,15 @@ local function check_config()
   info_s("spell.filetypes = " .. table.concat(sp.filetypes or {}, ", "))
   info_s("translate.engine = " .. tostring((cfg.translate or {}).engine))
 
+  -- Removed options nothing ever read: still accepted by setup(), only mentioned here.
+  for _, old in ipairs({ { "ui", "preview" }, { "ui", "group_by" }, { "providers", "order" } }) do
+    if vim.tbl_get(sp, old[1], old[2]) ~= nil then
+      info_s(
+        ("spell.%s.%s is set but has no effect; remove it from setup()"):format(old[1], old[2])
+      )
+    end
+  end
+
   local sl = vim.o.spelllang
   if sl and sl ~= "" then
     ok_s("'spelllang' = " .. sl)

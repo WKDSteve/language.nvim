@@ -164,6 +164,16 @@ return function(H)
       "the deps.health pointer is reached with this plugin's own name"
     )
 
+    -- A2: a removed option that is still set gets a hint, one that is not set none ----
+    H.excludes(text(), "has no effect", "no hint without an old option")
+    capture()
+    config.setup({ spell = { ui = { preview = true }, providers = { order = { "native" } } } })
+    health = reload_health()
+    health.check()
+    H.contains(text(), "spell.ui.preview is set but has no effect", "the old preview option")
+    H.contains(text(), "spell.providers.order is set but has no effect", "the old order option")
+    H.excludes(text(), "spell.ui.group_by is set", "only what is set")
+
     -- B: the opposite of every optional-tool branch above ---------------------
     capture()
     stub_tools({

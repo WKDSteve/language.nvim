@@ -12,7 +12,8 @@ require("language").setup({
   hover = true,
   spell = {
     default_scope = "buffer",    -- "buffer" | "visible" | "cwd" | "path" (setup() refuses anything else);
-                                 -- used by the panel key and Lua calls without a scope, not by :Spellcheck
+                                 -- used without a scope word and a range (:Spellcheck, panel key, Lua);
+                                 -- "path" names no file there, so it asks for path=<p>
     live = false,                -- true = continuous inline diagnostics while typing
     live_scope = "visible",      -- "visible" (visible range only) | "buffer"
     scan_debounce_ms = 400,
@@ -24,7 +25,6 @@ require("language").setup({
     },
     ui = {
       view = "picker",        -- "quickfix" forces the qf fallback
-      preview = true,
       -- How long to wait after an LSP code action before re-reading the
       -- buffer. There is no completion signal to hook, so this is a guess at
       -- the server's latency -- raise it for a slow one.
