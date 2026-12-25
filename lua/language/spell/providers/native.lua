@@ -334,6 +334,14 @@ local function collect_file(path, out, cfg)
 end
 
 ---@internal
+---`path` with forward slashes. Only on Windows is a backslash a separator, elsewhere it is part of a name.
+---@param path string
+---@return string
+local function slashes(path)
+  return fn.has("win32") == 1 and (path:gsub("\\", "/")) or path
+end
+
+---@internal
 ---Iterate loaded, listed buffers whose path is under `prefix`. Cheap, but only
 ---sees buffers already open in this session. Neovim resolves the folder of a
 ---buffer's name, so a `prefix` that leads through a link is compared resolved
@@ -344,18 +352,27 @@ end
 ---@param cfg LanguageSpellCfg
 ---@return nil
 local function collect_loaded_under(prefix, out, cfg)
-  prefix = prefix:gsub("[/\\]+$", "")
+  -- Without the slash at its end: a root ("/", "C:/") is the drive or nothing, and what follows has to be a slash.
+  local function stem(folder)
+    return (slashes(folder):gsub("/+$", ""))
+  end
   local real = prefix
   if not prefix:find("^[/\\][/\\]") then
     real = require("lib.nvim.fs.normkey")(prefix)
+  end
+  prefix, real = stem(prefix), stem(real)
+  ---@param path string
+  ---@param folder string
+  ---@return boolean
+  local function within(path, folder)
+    return path == folder or path:sub(1, #folder + 1) == folder .. "/"
   end
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(bufnr) and api.nvim_buf_is_loaded(bufnr) then
       local bt = api.nvim_get_option_value("buftype", { buf = bufnr })
       local path = api.nvim_buf_get_name(bufnr)
-      local inside = path:sub(1, #prefix) == prefix
-        or real ~= "" and path:sub(1, #real):gsub("\\", "/") == real
-      if bt == "" and path ~= "" and inside then
+      local name = slashes(path)
+      if bt == "" and path ~= "" and (within(name, prefix) or within(name, real)) then
         local ext = path:match("%.([^.]+)$")
         if not ext or TEXT_EXT[ext] then
           collect_buf_range(bufnr, 1, api.nvim_buf_line_count(bufnr), out, cfg)
