@@ -167,11 +167,15 @@ return function(H)
     -- A2: a removed option that is still set gets a hint, one that is not set none ----
     H.excludes(text(), "has no effect", "no hint without an old option")
     capture()
-    config.setup({ spell = { ui = { preview = true }, providers = { order = { "native" } } } })
+    config.setup({
+      spell = { ui = { preview = true }, providers = { order = { "native" } } },
+      translate = { default_input = "clipboard" },
+    })
     health = reload_health()
     health.check()
     H.contains(text(), "spell.ui.preview is set but has no effect", "the old preview option")
     H.contains(text(), "spell.providers.order is set but has no effect", "the old order option")
+    H.contains(text(), "translate.default_input is set but has no effect", "the old default_input")
     H.excludes(text(), "spell.ui.group_by is set", "only what is set")
 
     -- B: the opposite of every optional-tool branch above ---------------------

@@ -228,11 +228,14 @@ local function check_config()
   info_s("translate.engine = " .. tostring((cfg.translate or {}).engine))
 
   -- Removed options nothing ever read: still accepted by setup(), only mentioned here.
-  for _, old in ipairs({ { "ui", "preview" }, { "ui", "group_by" }, { "providers", "order" } }) do
-    if vim.tbl_get(sp, old[1], old[2]) ~= nil then
-      info_s(
-        ("spell.%s.%s is set but has no effect; remove it from setup()"):format(old[1], old[2])
-      )
+  for _, old in ipairs({
+    { "spell", "ui", "preview" },
+    { "spell", "ui", "group_by" },
+    { "spell", "providers", "order" },
+    { "translate", "default_input" },
+  }) do
+    if vim.tbl_get(cfg, unpack(old)) ~= nil then
+      info_s(("%s is set but has no effect; remove it from setup()"):format(table.concat(old, ".")))
     end
   end
 

@@ -80,13 +80,11 @@
 ---| "insert"   # insert just below the source range
 ---| "clipboard" # copy to the system clipboard (and unnamed register)
 ---| "notify"   # show via vim.notify
----@alias LanguageTranslateInput  "selection"|"clipboard"|"input"
 
 ---@class LanguageTranslateCfg : LanguageTranslateOpts
 ---@field engine         string                  -- "google"|"deepl"|"shell"|<custom key>
 ---@field fallback       string[]                -- engine fallback chain
 ---@field default_output LanguageTranslateOutput
----@field default_input  LanguageTranslateInput
 ---@field default_langs  string[]
 ---@field default_target string|nil              -- fixed target for motion/visual maps; nil = prompt. `language.hover` falls back to "EN" instead, because a hover has nowhere to ask from.
 ---@field nocode_default boolean
@@ -234,7 +232,6 @@
 ---@field engine?         string                  -- "google"|"deepl"|"shell"|<custom key>
 ---@field fallback?       string[]                -- engine fallback chain
 ---@field default_output? LanguageTranslateOutput
----@field default_input?  LanguageTranslateInput
 ---@field default_langs?  string[]
 ---@field default_target? string|nil              -- fixed target for motion/visual maps; nil = prompt
 ---@field nocode_default? boolean
