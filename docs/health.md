@@ -18,7 +18,7 @@ to choose from, never a broken install.
 | Translate engines | `curl` (needed by the default `google` and the `deepl` engine — `error` if missing), a configured DeepL API key, `trans` (translate-shell, the optional `shell` engine), the `ai` engine (ai.nvim loadable, provider/model, policy allow-list and bulk grants; `error` when it is the configured engine but unusable), and where the `translate_markdown` unit cache lives and how big it is (`info`) |
 | Configuration | Dumps `spell.default_scope`, `spell.live` / `live_scope`, `spell.filetypes`, `translate.engine`; names removed options that are still set (`spell.ui.preview`, `spell.ui.group_by`, `spell.providers.order`, `translate.default_input`; they have no effect); separately checks `'spelllang'` is actually set (`warn` if empty — nothing here sets it for you) |
 | which-key (optional) | Whether group labels get registered; keymap `desc` fields work either way |
-| trouble.nvim (optional) | Whether the `:Spellcheck` list opens in trouble.nvim; without it, quickfix |
+| trouble.nvim (optional) | With `spell.ui.view = "select"`, whether the `:Spellcheck` list opens in trouble.nvim; without it, quickfix. The default review panel does not use it |
 | Declared tools (`lib.nvim.deps`) | Cross-check against [install.json](install.json) |
 | hover.nvim integration (optional) | Whether anything is registered, and — only when it should be — whether hover.nvim actually reports the contribution as `on_request` |
 

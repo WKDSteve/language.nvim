@@ -159,11 +159,32 @@ return function(H)
     H.contains(text(), "hover.nvim not installed", "hover.nvim is not on this test's runtimepath")
     H.contains(text(), "which-key not found", "neither is which-key")
     H.contains(text(), "info: trouble.nvim not found", "nor trouble.nvim")
+    H.contains(text(), 'with spell.ui.view = "select"', "named with the one view that asks for it")
     H.contains(
       text(),
       "deps_health.report_for: language.nvim",
       "the deps.health pointer is reached with this plugin's own name"
     )
+
+    -- A1: a trouble.nvim lazy.nvim has not loaded yet is installed, and stays unloaded ----
+    local lazy, preload = package.loaded["lazy.core.config"], package.preload["trouble"]
+    local trouble_loads = 0
+    package.preload["trouble"] = function()
+      trouble_loads = trouble_loads + 1
+      return {}
+    end
+    package.loaded["lazy.core.config"] = { plugins = { ["trouble.nvim"] = { dir = vim.uv.cwd() } } }
+    capture()
+    local ok_a1 = pcall(reload_health().check)
+    package.loaded["lazy.core.config"], package.preload["trouble"] = lazy, preload
+    package.loaded["trouble"] = nil
+    H.ok(ok_a1, "check() runs with an unloaded trouble.nvim")
+    H.contains(text(), "ok: trouble.nvim installed", "an unloaded trouble.nvim is not missing")
+    H.eq(trouble_loads, 0, "and the report does not load it")
+
+    -- back to the report of block A for the hints below
+    capture()
+    reload_health().check()
 
     -- A2: a removed option that is still set gets a hint, one that is not set none ----
     H.excludes(text(), "has no effect", "no hint without an old option")

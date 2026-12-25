@@ -248,14 +248,33 @@ local function check_config()
 end
 
 ---@internal
----Reports whether trouble.nvim is installed: without it the spell list silently uses quickfix.
+--- Whether an optional plugin is installed, asked without loading it: a `require` under lazy.nvim runs its
+--- `config`, and a report must not start plugins.
+---@param mod string
+---@param repo string  the name lazy.nvim lists the plugin under
+---@return boolean
+local function installed(mod, repo)
+  local ok, req = pcall(require, "lib.nvim.require")
+  if ok and type(req.installed) == "function" then
+    return req.installed(mod, { repo = repo })
+  end
+  return (pcall(require, mod))
+end
+
+---@internal
+---Reports whether trouble.nvim is installed: without it the spell list silently uses quickfix. Only the
+---"select" view asks for it: "picker" (the default) opens the review panel, "quickfix" the quickfix list.
 ---@return nil
 local function check_trouble()
   start_s("trouble.nvim (optional)")
-  if pcall(require, "trouble") then
-    ok_s("trouble.nvim installed — the :Spellcheck list opens in it (unless ui.view = quickfix)")
+  if installed("trouble", "trouble.nvim") then
+    ok_s(
+      'trouble.nvim installed — with spell.ui.view = "select" the :Spellcheck list opens in it'
+    )
   else
-    info_s("trouble.nvim not found (optional; the :Spellcheck list opens in quickfix instead)")
+    info_s(
+      'trouble.nvim not found (optional; with spell.ui.view = "select" the :Spellcheck list opens in quickfix instead)'
+    )
   end
 end
 
