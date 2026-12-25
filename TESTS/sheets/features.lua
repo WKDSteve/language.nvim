@@ -52,6 +52,12 @@ return {
     perf = "skip:the program is the user's own; its start is the language.util.job line of language.translate",
   },
   {
+    id = "language.spell-fix-keys",
+    title = "The keys of a spell session (list view) that correct the word under the cursor",
+    surface = { "config:spell.keymaps" },
+    docs = "docs/FEATURES/SPELL.md",
+  },
+  {
     id = "language.thesaurus",
     title = "The thesaurus key replaces the word under the cursor with a synonym from Datamuse (curl)",
     surface = { "config:thesaurus.keymap" },
