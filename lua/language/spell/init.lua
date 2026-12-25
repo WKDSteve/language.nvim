@@ -349,7 +349,20 @@ local function rejects(scope)
     notify.warn("`cword` is a :Translate scope -- :Spellcheck takes a buffer, a range or a path")
     return true
   end
+  -- From `spell.default_scope = "path"`, or the bare word: a path scope that names nothing.
+  if scope.kind == "path" and (scope.path or "") == "" then
+    notify.warn(
+      'the scope "path" needs a file or folder: :Spellcheck path=<p> (spell.default_scope = "path" names none)'
+    )
+    return true
+  end
   return false
+end
+
+---The scope of a call that names none: `spell.default_scope`.
+---@return LanguageScope
+local function default_scope()
+  return (require("language.scope").parse({}, { default_kind = cfg().default_scope }))
 end
 
 ---Run a spell check over `scope`. String scope kinds are also accepted for the
@@ -373,7 +386,7 @@ function M.run(lang, scope)
     scope = require("language.scope").parse({ scope })
   end
   ---@cast scope LanguageScope|nil
-  scope = scope or { kind = cfg().default_scope or "buffer", bufnr = api.nvim_get_current_buf() }
+  scope = scope or default_scope()
   if rejects(scope) then
     return
   end
@@ -542,7 +555,7 @@ function M.open_panel(scope)
     scope = require("language.scope").parse({ scope })
   end
   ---@cast scope LanguageScope|nil
-  scope = scope or { kind = cfg().default_scope or "buffer", bufnr = api.nvim_get_current_buf() }
+  scope = scope or default_scope()
   if rejects(scope) then
     return
   end

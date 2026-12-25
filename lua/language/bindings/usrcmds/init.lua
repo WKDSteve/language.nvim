@@ -126,6 +126,9 @@ local function spellcheck_handler(o)
       return spell.clear()
     elseif t == "refresh" then
       return spell.refresh()
+    elseif t == "path" or t == "path=" then
+      -- not a language code: `spell.run` says what is missing
+      return spell.run(nil, { kind = "path" })
     end
   end
 
@@ -134,6 +137,7 @@ local function spellcheck_handler(o)
     line1 = o.line1,
     line2 = o.line2,
     has_range = o.range and o.range > 0,
+    default_kind = require("language.config").get().spell.default_scope,
   })
   spell.run(rest[1], scope)
 end

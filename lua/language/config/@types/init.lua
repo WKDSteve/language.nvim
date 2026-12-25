@@ -11,7 +11,6 @@
 -- #####################################################################
 
 ---@class LanguageSpellProvidersCfg : LanguageSpellProvidersOpts
----@field order  string[]                       -- provider resolution order
 ---@field buffer string[]                       -- providers used for buffer/visible scope
 ---@field cwd    string[]                        -- providers used for cwd/path scope (CLI preferred)
 ---@field native { spelllang: string|nil }       -- nil = inherit vim 'spelllang'
@@ -40,8 +39,6 @@
 
 ---@class LanguageSpellUiCfg : LanguageSpellUiOpts
 ---@field view     "picker"|"select"|"quickfix"
----@field preview  boolean
----@field group_by "file"|"none"
 ---@field dedupe   boolean
 ---@field lsp_refresh_delay_ms integer  Wait after an LSP code action before re-reading the buffer, in ms (default 500)
 
@@ -169,13 +166,10 @@
 
 ---@class LanguageSpellUiOpts
 ---@field view?                 "picker"|"select"|"quickfix"
----@field preview?              boolean
----@field group_by?             "file"|"none"
 ---@field dedupe?               boolean
 ---@field lsp_refresh_delay_ms? integer  Wait after an LSP code action before re-reading the buffer, in ms (default 500)
 
 ---@class LanguageSpellProvidersOpts
----@field order?  string[]                       -- provider resolution order
 ---@field buffer? string[]                       -- providers used for buffer/visible scope
 ---@field cwd?    string[]                        -- providers used for cwd/path scope (CLI preferred)
 ---@field native? { spelllang: string|nil }       -- nil = inherit vim 'spelllang'

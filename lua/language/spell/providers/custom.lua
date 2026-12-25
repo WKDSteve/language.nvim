@@ -4,8 +4,8 @@
 --- Escape hatch for a checker language.nvim doesn't ship an adapter for
 --- (anything besides native/typos/cspell/codespell). Configure
 --- `spell.providers.custom = { cmd = fun(scope, cfg) -> argv, parse = fun(out,
---- base) -> partial-issue[] }`, then add `"custom"` to `spell.providers.cwd`
---- (or `.order`). `cmd` builds the argv to run over `scope`; `parse` turns its
+--- base) -> partial-issue[] }`, then add `"custom"` to `spell.providers.cwd`.
+--- `cmd` builds the argv to run over `scope`; `parse` turns its
 --- stdout into a list of `{ path, lnum, col, end_col?, word, kind?, message?,
 --- suggestions? }` — `bufnr`/`source` are filled in automatically. Mirrors
 --- `translate.custom`'s pattern (niuiic/translate.nvim-style), applied to spell.
@@ -68,7 +68,7 @@ function M.scan_async(scope, cfg, cb)
   return job.run(argv, {
     cwd = base,
     timeout_ms = 20000,
-    on_done = function(_ok, out, _err)
+    on_done = function(_, out)
       local ok_parse, parsed = pcall(custom.parse, out or "", base)
       if not ok_parse or type(parsed) ~= "table" then
         notify.error(

@@ -10,7 +10,7 @@ scope parser is shared, so `:Spellcheck`, `:Translate`, and
 `:TranslateReplace` all accept scope arguments the same way.
 
 - **Module:** `scope/init.lua`
-- **Config:** `opts.spell.default_scope` (default `"buffer"`)
+- **Config:** `opts.spell.default_scope` (default `"buffer"`; spell check only)
 
 ## Async, cancellable job layer
 

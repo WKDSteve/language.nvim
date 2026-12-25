@@ -122,7 +122,7 @@ end
 
 ---Parse tokens into a scope object plus the leftover (non-scope) tokens.
 ---@param tokens string[]                       raw whitespace-split arguments
----@param ctx { bufnr?: integer, line1?: integer, line2?: integer, has_range?: boolean }|nil
+---@param ctx { bufnr?: integer, line1?: integer, line2?: integer, has_range?: boolean, default_kind?: LanguageSpellScopeKind }|nil  `default_kind`: the scope without a scope word and a range (default "buffer")
 ---@return LanguageScope scope
 ---@return string[] rest                         tokens that were not scope tokens
 function M.parse(tokens, ctx)
@@ -181,7 +181,17 @@ function M.parse(tokens, ctx)
     }
   end
 
-  scope = scope or { kind = "buffer", bufnr = bufnr }
+  if not scope then
+    local kind = ctx.default_kind or "buffer"
+    if kind == "visible" then
+      local s, e = visible_range()
+      scope = { kind = "visible", bufnr = bufnr, range = { s = s, e = e } }
+    elseif kind == "path" then
+      scope = { kind = "path" } -- names no file: the caller says so
+    else
+      scope = { kind = kind, bufnr = bufnr }
+    end
+  end
   return scope, rest
 end
 

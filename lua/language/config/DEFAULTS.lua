@@ -14,7 +14,6 @@ local defaults = {
   keymaps = { enable = true },
   spell = {
     providers = {
-      order = { "native", "lsp", "typos", "cspell", "codespell" },
       buffer = { "native", "lsp" },
       cwd = { "typos", "native" }, -- CLI preferred for tree scan
       native = { spelllang = nil }, -- nil = inherit vim 'spelllang'
@@ -50,8 +49,6 @@ local defaults = {
     extra_wordlists = {},
     ui = {
       view = "picker",
-      preview = true,
-      group_by = "file",
       dedupe = true,
       -- How long to wait after an LSP code action before re-reading the
       -- buffer. There is no completion signal to hook, so this is a guess at

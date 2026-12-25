@@ -80,14 +80,15 @@ defaulting to the whole-buffer scope.
 :Spellcheck [lang] [scope|verb]
     Run a spell/grammar review. Optional first argument is a language code
     (e.g. `en`, `de`, `en,de`). The scope/verb may be one of:
-        buffer      current buffer (default)
+        buffer      current buffer
         visible     the visible window range only
         cwd         recursively across the working directory
         path=<p>    a file or directory
         clear       end the session, remove diagnostics
         refresh     re-scan the current buffer session
-    A range checks only those lines. Without a scope word and a range the
-    whole buffer is checked, whatever `spell.default_scope` says.
+    A range checks only those lines. Without a scope word and a range
+    `spell.default_scope` is checked (default: buffer). With "path" there is
+    no file to check: give `path=<p>`.
     Examples: >
         :Spellcheck
         :Spellcheck en cwd
@@ -631,7 +632,7 @@ Defaults (abridged; see lua/language/config/DEFAULTS.lua): >lua
         programming_dict = false,
         extra_wordlists = {},  -- { ["my-list"] = { "word1", ... } }, session-only
         max_highlights = 100, max_file_lines = 20000, skip_readonly = true,
-        ui = { view = "picker", preview = true, group_by = "file", dedupe = true },
+        ui = { view = "picker", dedupe = true },
         dictionary = {
           ignore_file = vim.fn.stdpath("state") .. "/language/spell_ignore.txt",
           use_spellfile = true, replace_all = true,
