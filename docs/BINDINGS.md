@@ -132,3 +132,12 @@ All grouped under the `language_nvim` augroup (`lua/language/bindings/autocmds/i
 | `TextChanged`, `InsertLeave` | `spell.live = true`                    | Debounced live spell rescan on edits |
 | `WinScrolled`                | `spell.live = true` and `spell.live_scope = "visible"` | Rescan as the viewport moves |
 | `BufWritePre`                | `spell.guard.block_write_on_error = true` | Abort `:w` (`:wq`, `:x`, `:wall`, `:silent! w`) while spelling errors remain on a matching filetype; the text stays modified (bypass with `:w!` or `:noautocmd w`) |
+
+Outside that group:
+
+| Group | Event(s) | Condition | Purpose |
+|-------|----------|-----------|---------|
+| `language_translate_window` | `TextChanged`, `TextChangedI`, `WinClosed` | while the translate window is open | Live translation of the input buffer; close both windows together |
+| `language_media_transcript` | `User MediaTranscriptWritten` | `media` not `false` | Offer to translate a transcript media.nvim wrote (a message only) |
+| `LanguageMarkdownCache` | `VimLeavePre` | once the disk cache of Markdown translation has something to write | Flush the cache to disk |
+| `language_nvim_cspell_server` | `VimLeavePre` | once the cspell sidecar has started | Stop the sidecar |
