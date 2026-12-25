@@ -143,6 +143,24 @@ return function(H)
     write(path, held)
     record(fresh(), "i")
     H.contains(read(path), '"i"', "a healthy file is still saved")
+    -- a refusal for another reason names that reason, not the older lib.nvim
+    local again, real_notify, said = fresh(), vim.notify, {}
+    record(again, "j")
+    local real_stat = vim.uv.fs_stat
+    vim.uv.fs_stat = function(p, ...)
+      local stat, stat_err, code = real_stat(p, ...)
+      if stat and p == path then
+        stat.size = stat.size + 1
+      end
+      return stat, stat_err, code
+    end
+    vim.notify = function(message)
+      said[#said + 1] = tostring(message)
+    end
+    local ran, why = pcall(record, again, "k")
+    vim.uv.fs_stat, vim.notify = real_stat, real_notify
+    H.ok(ran, tostring(why))
+    H.contains(table.concat(said, " "), "short read", "a short read says so")
   end)
 
   package.loaded["language.translate.history"] = nil
