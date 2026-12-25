@@ -65,6 +65,7 @@ testing perf .                               # the process starts of the sheets
 | `spell_ui_spec.lua` | `ui/highlights.lua` and `ui/list.lua` — diagnostic namespace, the per-buffer `max` cap |
 | `spell_folder_boundary_spec.lua` | the open buffers of `proj` are not those of `proj2`; a root has everything below it |
 | `spell_linked_folder_spec.lua` | the open buffers of a folder that is reached through a link |
+| `spell_link_named_buffer_spec.lua` | the open buffers that have the name of a link to the folder, as on Windows; the working directory, too |
 | `spell_late_window_spec.lua` | a suggestion goes to the word it was chosen for, also when that moved while the menu or the suggestions were open; a changed line is left alone; the panel scans again when its text was changed |
 | `spell_ui_kit_spec.lua` | `ui/item_menu.lua` and `ui/panel.lua` against the real `ui.kit` (ui.nvim is a suite dependency): which actions a spelling vs a grammar issue offers, each action's call into the core and `on_done`, the suggestion picker (and an empty choice), the panel rows/title, the buffer-local direct keys (`a`, `i`, `I`, `L`, `gd`, `o`, `?`), `on_cancel` clearing the diagnostics; only the window-opening kit calls and the mutating core actions are replaced by recorders |
 | `live_spec.lua` | debounced live re-scanning on buffer change |
