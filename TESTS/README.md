@@ -174,3 +174,9 @@ Translation itself (`curl`/network), the shell-based spell providers, and the
 persistent cspell sidecar's actual process stay stubbed at the `util/job` /
 `vim.fn.*` boundary throughout — none of this suite spawns a real process,
 a real Node runtime, or touches the network.
+
+## The data of the machine
+
+`minimal_init.lua` loads `isolate.lua`: a spec sees none of the variables that name data, git has none of its
+pointers and reads no global or system config, the home folder is an empty one on Windows, and `stdpath()` points
+into a throwaway folder outside a child editor of testing.nvim. `isolation_spec.lua` proves it with a decoy folder.
