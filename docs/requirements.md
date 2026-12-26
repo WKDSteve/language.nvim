@@ -18,9 +18,9 @@ Each detected at runtime and degrading to nothing when absent:
 | `cspell`, `codespell`, `typos` | External spell providers, code-aware where the native check is not |
 | A grammar LSP | Grammar findings in the same session list as the spelling ones |
 | `trans` (translate-shell) | An engine in the fallback chain, alongside Google and DeepL |
-| [trouble.nvim](https://github.com/folke/trouble.nvim) | A nicer list for the session's diagnostics |
+| [trouble.nvim](https://github.com/folke/trouble.nvim) | A nicer list for the session's diagnostics (`spell.ui.view = "select"` only) |
 | [hover.nvim](https://github.com/WKDSteve/hover.nvim) | The word under the cursor, translated in a float |
-| [ui.nvim](https://github.com/WKDSteve/ui.nvim) | Backs `ui.kit` -- the spell issue panel/item menu and the translate history/window/output pickers. The default popup of `:Translate` hangs on it too. Everything else (the checks themselves, `:checkhealth`, `--output=replace`/`buffer`/`clipboard`/`notify`) works without it; only opening one of those UIs needs it |
+| [ui.nvim](https://github.com/WKDSteve/ui.nvim) | Backs `ui.kit` -- the spell issue panel/item menu, the synonym menu and the translate history/language/file pickers. The default popup of `:Translate` hangs on it too. Everything else (the checks themselves, `:checkhealth`, `--output=replace`/`buffer`/`clipboard`/`notify`) works without it; only opening one of those UIs needs it |
 
 `curl` and `node` are declared in [install.json](install.json) and
 read by lib.nvim's

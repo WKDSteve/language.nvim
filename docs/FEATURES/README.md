@@ -14,9 +14,9 @@ scope vocabulary — `buffer`, `visible`, `cwd`, `path=<p>`, `selection`,
 
 | Area | Does |
 | --- | --- |
-| **Spell** | A per-buffer review session with diagnostics you jump between and fix in place, native or through external providers (`cspell`, `codespell`, `typos`), code-aware, with a persistent cspell sidecar when `node` is there |
+| **Spell** | A review panel (or a per-buffer session with diagnostics you jump between) to fix issues in place, native or through external providers (`cspell`, `codespell`, `typos`), code-aware, with a persistent cspell sidecar when `node` is there |
 | **Grammar** | The same session fed from an LSP, so grammar findings land in the same list as spelling ones |
-| **Translate** | `:Translate` into a popup that leaves the buffer alone, `:TranslateReplace` when you mean to mutate — eight output destinations, an engine fallback chain, and an interactive window with live translation while typing |
+| **Translate** | `:Translate` into a popup that leaves the buffer alone, `:TranslateReplace` when you mean to mutate — nine output destinations, an engine fallback chain, and an interactive window with live translation while typing |
 | **Thesaurus** | The word under the cursor swapped for a synonym, keyless via Datamuse; `3{lhs}` takes the third directly, the way `3z=` takes the third spelling suggestion |
 
 Everything runs asynchronously and cancellably: a scan over a directory tree
@@ -26,12 +26,12 @@ One page per theme, and each of them says what the feature is for rather than
 only that it exists.
 
 - **[SPELL.md](SPELL.md)** — spelling and grammar you can act on without
-  leaving the buffer: the per-buffer review session and its diagnostics, the
+  leaving the buffer: the review panel, the session and its diagnostics, the
   jump-and-fix keys, grammar over LSP, external providers and the persistent
   cspell sidecar, the recursive directory scan, code-aware detection, and what
   the live scan costs.
 - **[TRANSLATE.md](TRANSLATE.md)** — `:Translate` and `:TranslateReplace`: the
-  engine fallback chain, the eight output destinations and why the popup is
+  engine fallback chain, the nine output destinations and why the popup is
   the default, a custom provider, the indent-preserving round trip,
   column-precise selections, and the Lua API `translate_markdown` for a whole
   Markdown document (same line count, code and links untouched, anchors

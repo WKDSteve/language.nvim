@@ -13,14 +13,14 @@ is the short version of all of it.
 | [what-you-get.md](what-you-get.md) | The full command/key surface at a glance |
 | [GLOSSARY.md](GLOSSARY.md) | The words this repository uses |
 | [configuration.md](configuration.md) | Every option `setup()` takes, over the defaults in `lua/language/config/DEFAULTS.lua` |
-| [health.md](health.md) | The ten `:checkhealth language` sections, and which findings are actually problems |
+| [health.md](health.md) | The eleven `:checkhealth language` sections, and which findings are actually problems |
 
 ## Using it
 
 | Page | Answers |
 | --- | --- |
 | [usage.md](usage.md) | The commands on one screen: what to type for a spell session, a scope, a translation, and how to end each again |
-| [BINDINGS.md](BINDINGS.md) | Every keymap, user command and autocmd — all keys opt-in, all carrying a `desc`, so which-key and `:map` describe them without further work |
+| [BINDINGS.md](BINDINGS.md) | Every keymap, user command and autocmd — every key can be changed or switched off and carries a `desc`, so which-key and `:map` describe it without further work |
 | [WORKFLOW.md](WORKFLOW.md) | The different question: not what each feature does but how they combine into a habit. Why a spell session starts before the typing rather than after it, which of the three issue sources is answering, and the two traps — `:Translate` against `:TranslateReplace`, and reading the confirmation before `--files=replace` |
 
 ## Why it is the way it is
@@ -39,7 +39,7 @@ is the short version of all of it.
 
 **`install.json`** declares the external tools this plugin can use, machine-readably,
 for `:Lib deps show language.nvim`. What each tool is *for* is in
-[installation.md](installation.md).
+[requirements.md](requirements.md).
 
 ## Not here at all
 

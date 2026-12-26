@@ -27,8 +27,9 @@
 
 Spelling, grammar, translation and synonyms in one plugin, all of it
 asynchronous and all of it acting on the buffer you are already in.
-Translation needs no external Neovim plugin — `curl` and the keyless Google
-endpoint work with zero configuration. Subtitle files (`.srt`, `.vtt`) are
+Translation needs no translation plugin and no API key: `curl` and the keyless
+Google endpoint work with zero configuration (the default popup is drawn with
+`ui.nvim`). Subtitle files (`.srt`, `.vtt`) are
 recognised on their own: only the cue text is translated, while indices,
 timing lines, headers and tags stay byte-identical.
 
@@ -38,9 +39,8 @@ timing lines, headers and tags stay byte-identical.
 
 > **[hover.nvim](https://github.com/WKDSteve/hover.nvim)** — the word under
 > the cursor, translated into a float. It is asked only on request rather than
-> on every hover, because the keyless endpoint answers a passive contribution
-> with HTTP 429 — the measurement is in
-> [docs/FEATURES/HOVER.md](docs/FEATURES/HOVER.md).
+> on every hover, because every answer sends that word to the translation
+> service — see [docs/FEATURES/HOVER.md](docs/FEATURES/HOVER.md).
 >
 > **[filetree.nvim](https://github.com/WKDSteve/filetree.nvim)** — its own
 > tree offers "Spell check this" and "Translate this" on a file or a folder
@@ -48,12 +48,13 @@ timing lines, headers and tags stay byte-identical.
 > [translate](docs/FEATURES/TRANSLATE.md#from-a-node-of-a-tree-view)).
 >
 > **[sessions.nvim](https://github.com/WKDSteve/sessions.nvim)** — restores
-> your workspace by project and branch, so a spell session and its target
-> language come back where you left them instead of being set up again.
+> your workspace by project and branch. A running spell session is not part of
+> it: start it again with `:Spellcheck`.
 >
 > **[trouble.nvim](https://github.com/folke/trouble.nvim)** — a nicer list for
-> the diagnostics a spell session produces. The session works without it; the
-> quickfix list is the fallback.
+> the diagnostics of a spell session with `spell.ui.view = "select"`. The
+> default review panel does not use it; without it the quickfix list is the
+> fallback.
 >
 > All of the above are soft: without them everything else works unchanged.
 > [lib.nvim](https://github.com/WKDSteve/lib.nvim) is the one real
@@ -78,13 +79,13 @@ question each page answers.
 - [All options](docs/configuration.md) — every `setup()` option over the defaults in `lua/language/config/DEFAULTS.lua`.
 - [Usage](docs/usage.md) — the command reference: scopes, flags, and how to end each thing again.
 - [Glossary](docs/GLOSSARY.md) — the words this repository uses.
-- [Bindings](docs/BINDINGS.md) — every keymap, user command and autocmd, all of them opt-in and carrying a `desc`.
+- [Bindings](docs/BINDINGS.md) — every keymap, user command and autocmd; each key can be changed or switched off and carries a `desc`.
 
 ### The Rest
 
 - [Features](docs/FEATURES/README.md) — one page per theme: spell, translate, thesaurus, the shared core, and the hover contribution.
 - [Workflow](docs/WORKFLOW.md) — how the pieces combine into a habit, and the two traps: `:Translate` against `:TranslateReplace`, and reading the confirmation before `--files=replace`.
-- [Health check](docs/health.md) — the ten `:checkhealth language` sections, and which findings are actually problems.
+- [Health check](docs/health.md) — the eleven `:checkhealth language` sections, and which findings are actually problems.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and how to add a provider.
 - [Feedback](https://github.com/WKDSteve/language.nvim/issues) — bugs, feature requests and usage questions; broader discussion in [Discussions](https://github.com/WKDSteve/language.nvim/discussions).
 

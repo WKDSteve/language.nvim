@@ -21,7 +21,7 @@ more. How to use the commands is in [usage.md](usage.md).
 
 | Term | Meaning here | More |
 | --- | --- | --- |
-| **Spell session** | The review mode of one buffer, started and ended by `:Spellcheck`: issues become diagnostics you jump between and fix. | [FEATURES/SPELL.md](FEATURES/SPELL.md#spellgrammar-session) |
+| **Spell session** | The review mode of one buffer with `spell.ui.view = "quickfix"` or `"select"`, started and ended by `:Spellcheck`: issues become diagnostics you jump between and fix. The default view is a review panel instead. | [FEATURES/SPELL.md](FEATURES/SPELL.md#spellgrammar-session) |
 | **Issue** | One finding of the session, a misspelled word or a grammar or style remark. | [FEATURES/SPELL.md](FEATURES/SPELL.md#spellgrammar-session) |
 | **Provider** (spell) | What finds the issues: Neovim's own spell check (`native`), a tool (`cspell`, `codespell`, `typos`), a language server for grammar, or your own `custom` command. | [FEATURES/SPELL.md](FEATURES/SPELL.md#external-spellgrammar-providers) |
 | **Project configuration** | The cspell or codespell settings of the project being checked. They do not count unless `trust_project_config` is `true`. | [FEATURES/SPELL.md](FEATURES/SPELL.md#external-spellgrammar-providers) |

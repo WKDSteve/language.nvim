@@ -1,8 +1,8 @@
 # Translate
 
-Translating text with a choice of engines and output destinations, none of
-which require an external Neovim plugin — only `curl` for the default
-keyless engine.
+Translating text with a choice of engines and output destinations. The default
+keyless engine needs only `curl`; no translation plugin is involved (the popup
+and the pickers are drawn with ui.nvim).
 
 ## `:Translate` / `:TranslateReplace`
 
@@ -641,7 +641,8 @@ each one (see [BINDINGS](../BINDINGS.md#keys-in-the-translate-window)).
 
 ## Query history
 
-Records `:Translate` results and window copies in a newest-first ring,
+Records translations (commands, maps, files) and window copies in a
+newest-first ring,
 with optional JSON persistence across restarts. Recall via the window's
 `<C-h>` picker or `require("language").translate_history()`.
 

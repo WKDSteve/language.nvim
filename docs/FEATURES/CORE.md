@@ -5,9 +5,10 @@ Cross-cutting behavior shared by spell and translate.
 ## Unified scope model
 
 Every action understands the same scope vocabulary: `buffer` (default),
-`visible` (viewport range), `cwd`, `path=<file|folder>`, `selection`. The
-scope parser is shared, so `:Spellcheck`, `:Translate`, and
-`:TranslateReplace` all accept scope arguments the same way.
+`visible` (viewport range), `cwd`, `path=<file|folder>`, `selection`, and for
+translation `cword` (`:Spellcheck` declines it). The scope parser is shared, so
+`:Spellcheck`, `:Translate`, and `:TranslateReplace` all accept scope arguments
+the same way.
 
 - **Module:** `scope/init.lua`
 - **Config:** `opts.spell.default_scope` (default `"buffer"`; spell check only)
@@ -24,8 +25,9 @@ cancels the one still in flight, rather than letting results race.
 
 ## `lib.nvim.deps` install popup
 
-Declares its optional external tools (`curl`, `trans`, spell/grammar CLIs)
-in `docs/install.json`, parsed by `lib.nvim`'s `deps` module. A popup
+Declares `curl` and `node` in `docs/install.json`, parsed by `lib.nvim`'s
+`deps` module (the provider CLIs are reported by `:checkhealth language`
+only). A popup
 explains what's missing the first time `setup()` runs after install;
 `:Lib deps show language.nvim` repeats it, `:Lib deps install language.nvim`
 composes and confirms an install command.
@@ -40,5 +42,5 @@ and flags, defined in `bindings/usrcmds/init.lua`. Keymaps carry a `desc`
 and register with which-key automatically when `which_key.enable = true`
 (default). Set `commands = false` in `setup()` to skip registering them.
 
-- **Module:** `bindings/{keymaps,autocmds,usrcmds,which_key}/init.lua`
+- **Module:** `bindings/{keymaps,autocmds,usrcmds}/init.lua`
 - **Config:** `opts.commands` (default `true`), `opts.which_key.enable` (default `true`)

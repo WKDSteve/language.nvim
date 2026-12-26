@@ -5,13 +5,18 @@ issues without leaving the buffer.
 
 ## Spell/grammar session
 
-`:Spellcheck` starts (or toggles off) a per-buffer review session built on
-native `vim.spell`, publishing issues as diagnostics with a Trouble panel
-(if installed) or quickfix fallback. `]s` jumps to the next issue,
-`<leader>z=` opens a fix/suggestion picker on the issue under the cursor,
-`<leader>z1` applies the first suggestion directly — both advance to the
-next issue afterward. Ending the session (`:Spellcheck clear`) restores the
-buffer's original `spelllang` and clears diagnostics.
+`:Spellcheck` checks with native `vim.spell` and publishes the issues as
+diagnostics. What it opens depends on `spell.ui.view`:
+
+- `"picker"` (default): the review panel described below. Running the command
+  again opens it again; closing it with `q`/`<Esc>` removes its diagnostics.
+- `"quickfix"` or `"select"`: a per-buffer session with a list (quickfix; with
+  `"select"` trouble.nvim when installed). Running `:Spellcheck` again ends it.
+  `]s` jumps to the next issue, `<leader>z=` opens Vim's `z=` suggestion list on
+  the word under the cursor, `<leader>z1` applies the first suggestion directly
+  — both advance to the next issue afterward. Ending the session
+  (`:Spellcheck clear`) restores the buffer's original `spelllang` and clears
+  the diagnostics.
 
 The review panel opened by `:Spellcheck`/`<leader>ss` is a chooser list, one
 row per issue. `<CR>` opens the full action menu on the issue under cursor
@@ -25,10 +30,10 @@ issue) is reported rather than silently ignored.
 
 - **Tab:** true
 - **Module:** `spell/init.lua`, `spell/ui/{panel,item_menu,list}.lua`, `spell/core/{collect,actions}.lua`
-- **Keymaps:** `<leader>ss` (toggle), `]s` (next), `<leader>z=` (fix), `<leader>z1` (fix1) — see [keymaps](../BINDINGS.md#keymaps)
+- **Keymaps:** `<leader>ss` (check the buffer); in a session `]s` (next), `<leader>z=` (fix), `<leader>z1` (fix1) — see [keymaps](../BINDINGS.md#keymaps)
 - **Panel keys:** `<CR>` menu, `a` add to dictionary, `i`/`I` ignore (session/persistent), `L` LSP fix, `gd`/`o` jump, `?` help
 - **Usercmds:** `:Spellcheck [lang] [buffer|visible|cwd|path=<p>|clear|refresh]` — [user commands](../BINDINGS.md#user-commands)
-- **Config:** `opts.spell.default_scope` (default `"buffer"`), `opts.spell.ui.view` (`"picker"`/`"quickfix"`)
+- **Config:** `opts.spell.default_scope` (default `"buffer"`), `opts.spell.ui.view` (`"picker"`/`"quickfix"`/`"select"`)
 
 ### From a node of a tree view
 
@@ -156,8 +161,9 @@ Opt-in, debounced background scanning decoupled from the session/panel —
 scans configured filetypes on `BufWinEnter`/`FileType`, then rescans on
 `TextChanged`/`InsertLeave`. By default only the visible range is scanned
 (`live_scope = "visible"`), following the viewport as it scrolls
-(`WinScrolled`); honors the same filetype/`max_file_lines`/readonly/
-`max_highlights` gates as the session scan.
+(`WinScrolled`). It is gated by `spell.filetypes`, `max_file_lines` and
+`max_highlights`; `:Spellcheck` itself has no filetype or size gate for the
+current buffer. Readonly buffers get no native findings (`skip_readonly`).
 
 - **Module:** `spell/live.lua`
 - **Config:** `opts.spell.live` (default `false`), `opts.spell.live_scope` (`"visible"`/`"buffer"`), `opts.spell.scan_debounce_ms` (default `400`)
@@ -177,8 +183,8 @@ everywhere automatically.
 ## Silencing false positives
 
 Inline directives in a comment — `language:disable-line`, `-next-line`,
-`-file` — suppress issues without touching global config, alongside a
-persistent ignore list and a per-buffer dictionary
+`-file` — suppress the native findings without touching global config, alongside
+a persistent ignore list and adding words to the dictionary
 (`dictionary.replace_all` applies a suggestion to every occurrence at
 once). Opt-in `spell.guard.block_write_on_error` aborts `:w` while
 spelling errors remain on a matching filetype (bypass with

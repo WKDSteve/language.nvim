@@ -2,7 +2,7 @@
 
 | Command / key | Does |
 | --- | --- |
-| `:Spellcheck [lang] [scope]` | Start or toggle the review session over buffer, `visible`, `cwd` or `path=<p>` |
+| `:Spellcheck [lang] [scope]` | Review buffer, `visible`, `cwd` or `path=<p>` in the panel (with `spell.ui.view = "quickfix"`: toggle a session) |
 | `:Spellcheck clear` / `refresh` | End the session and drop the diagnostics, or rescan |
 | `:Translate <lang> [scope]` | Translate into a popup; the buffer is not touched |
 | `:Translate <lang> --output=<m>` | `popup`, `replace`, `buffer`, `vsplit`, `split`, `tab`, `insert`, `clipboard` or `notify` |
@@ -10,8 +10,8 @@
 | `:TranslateReplace <lang> [scope]` | The mutating counterpart — always replaces, no `--output=` |
 | `--nocode` | Skips fenced code blocks and lines with inline code in replace-style output |
 | `.srt` / `.vtt` files | Translated cue text only: index, timing, header and tags stay byte-identical; no switch needed |
-| `<leader>ss` | Toggle the spell session in the current buffer |
-| `]s` · `<leader>z=` · `<leader>z1` | Next issue · fix and advance · take the first suggestion |
+| `<leader>ss` | Review the current buffer (same as `:Spellcheck`) |
+| `]s` · `<leader>z=` · `<leader>z1` | Next issue · fix and advance · take the first suggestion (only during a `"quickfix"` / `"select"` session) |
 
 Every other key — the translate operator, the visual-mode map, one key per
 target language, the thesaurus swap — is off by default and named in
