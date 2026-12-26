@@ -207,7 +207,8 @@ local function answer_blocking(word, target)
 
   if not done then
     cancel_job(job)
-    err = no_answer_in_time()
+    -- The provider may call back from inside its cancel: the timeout wins.
+    lines, err = nil, no_answer_in_time()
   end
 
   if not lines then
@@ -221,15 +222,54 @@ local function answer_blocking(word, target)
 end
 
 ---@internal
+--- Whether the reader is still where the question was asked: the same current
+--- window, buffer and cursor. A question about a place the cursor is not on
+--- comes from the mouse pointer (a step in a hover the pointer opened), so
+--- there the pointer must not have moved either.
+---
+--- hover.nvim drops a late answer whose place was left, but does not call
+--- `cancel` at once while nothing is on screen: a warning has to check itself.
+---@param bufnr integer
+---@param row integer 1-based
+---@param col integer 0-based
+---@return fun(): boolean unchanged
+local function watch_place(bufnr, row, col)
+  local win = vim.api.nvim_get_current_win()
+  local buf = vim.api.nvim_win_get_buf(win)
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  local mouse = nil
+  if not (buf == bufnr and cursor[1] == row and cursor[2] == col) then
+    mouse = vim.fn.getmousepos()
+  end
+  return function()
+    if
+      vim.api.nvim_get_current_win() ~= win
+      or vim.api.nvim_win_get_buf(win) ~= buf
+      or not vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor)
+    then
+      return false
+    end
+    if not mouse then
+      return true
+    end
+    local now = vim.fn.getmousepos()
+    return now.screenrow == mouse.screenrow and now.screencol == mouse.screencol
+  end
+end
+
+---@internal
 --- A failure of the late way. The contribution declines, so the float has no
 --- place for the reason: it is notified, or nobody would learn that the
---- endpoint refused.
+--- endpoint refused. Not once the reader has moved on.
 ---@param word string
 ---@param err string|nil
-local function report_failure(word, err)
+---@param unchanged fun(): boolean see `watch_place`
+local function report_failure(word, err, unchanged)
   local message = ("%s: %s"):format(word, err or "translation failed")
   vim.schedule(function()
-    require("lib.nvim.notify").create("[language.hover]").warn(message)
+    if unchanged() then
+      require("lib.nvim.notify").create("[language.hover]").warn(message)
+    end
   end)
 end
 
@@ -238,9 +278,10 @@ end
 --- first. An answer that is there before this returns is returned directly.
 ---@param word string
 ---@param target string
+---@param unchanged fun(): boolean see `watch_place`
 ---@param on_result fun(content: table|nil)
 ---@return table|nil content
-local function answer_later(word, target, on_result)
+local function answer_later(word, target, unchanged, on_result)
   local settled, returned = false, false
   local content ---@type table|nil
   local job ---@type Language.Job|nil
@@ -254,21 +295,35 @@ local function answer_later(word, target, on_result)
     timer = nil
   end
 
-  ---@param lines string[]|nil
-  ---@param err string|nil
-  local function settle(lines, err)
+  --- Close the question, if it is still open.
+  ---@return boolean closed `false` when it was closed before
+  local function close()
     if settled then
-      return
+      return false
     end
     settled = true
     stop_timer()
+    return true
+  end
+
+  ---@param lines string[]|nil
+  ---@param err string|nil
+  local function deliver(lines, err)
     if lines then
       content = answer_content(word, target, lines)
     else
-      report_failure(word, err)
+      report_failure(word, err, unchanged)
     end
     if returned then
       on_result(content)
+    end
+  end
+
+  ---@param lines string[]|nil
+  ---@param err string|nil
+  local function settle(lines, err)
+    if close() then
+      deliver(lines, err)
     end
   end
 
@@ -285,11 +340,12 @@ local function answer_later(word, target, on_result)
       M.HOVER_TIMEOUT_MS,
       0,
       vim.schedule_wrap(function()
-        if settled then
-          return
+        -- Closed before the cancel: a provider may call back from inside
+        -- it, and the timeout is the reason to report.
+        if close() then
+          cancel_job(job)
+          deliver(nil, no_answer_in_time())
         end
-        cancel_job(job)
-        settle(nil, no_answer_in_time())
       end)
     )
   end
@@ -299,12 +355,9 @@ local function answer_later(word, target, on_result)
     title = ("translate -> %s"):format(target),
     lines = { ("%s: translating ..."):format(word) },
     cancel = function()
-      if settled then
-        return
+      if close() then
+        cancel_job(job)
       end
-      settled = true
-      stop_timer()
-      cancel_job(job)
     end,
   }
 end
@@ -318,7 +371,8 @@ end
 ---
 --- With `on_result` (hover.nvim with late answers) the result is a pending
 --- table and the translation arrives through `on_result`; a failure or a
---- timeout declines there and is notified. Without it the call blocks, and a
+--- timeout declines there and is notified while the reader is still at the
+--- place asked about. Without it the call blocks, and a
 --- failure *after* a word was found is answered in the float, because by then
 --- the reader asked a question and silence would read as "hover.nvim is
 --- broken".
@@ -335,7 +389,7 @@ function M.position(bufnr, row, col, on_result)
 
   local target = M.target()
   if type(on_result) == "function" then
-    return answer_later(word, target, on_result)
+    return answer_later(word, target, watch_place(bufnr, row, col), on_result)
   end
   return answer_blocking(word, target)
 end

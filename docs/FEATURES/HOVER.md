@@ -50,8 +50,9 @@ quiet moment, which is the one failure here nobody would notice from outside.
 A hover.nvim that takes [late answers](https://github.com/WKDSteve/hover.nvim/blob/main/docs/api.md#an-answer-that-comes-later)
 hands the contribution an `on_result` function. The float then shows
 *translating ...* and is filled when the translation arrives; the editor stays
-usable, and the request is ended when nobody waits for it any more (the float
-was closed, the pointer left, another request was made).
+usable. The request is ended when hover.nvim gives the question up (the float
+was closed, another request was made), and after 2 s at the latest; an answer
+for a place you have left is dropped.
 
 An older hover.nvim asks synchronously: a contribution returns its content or
 it does not answer, so there the translation is waited for.
@@ -90,9 +91,9 @@ be discovered:
   translation response" — true, and indistinguishable from a parse bug. The
   message says *the endpoint answered with a page, not a translation (rate limit
   or block)* instead, because those are different problems with different
-  fixes. With late answers it is a warning notification and the contribution
-  declines, so the next one is asked; with an older hover.nvim it is shown in
-  the float.
+  fixes. With late answers it is a warning notification — only while the
+  cursor is still where you asked — and the contribution declines, so the next
+  one is asked; with an older hover.nvim it is shown in the float.
 - **The engine is replaceable.** `translate.engine = "deepl"` with a key, or
   `"shell"`, or a `custom` command — the hover asks whatever the provider chain
   resolves to, not Google specifically.

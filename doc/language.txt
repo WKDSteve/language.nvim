@@ -236,9 +236,9 @@ hover.nvim nothing registers and nothing is missing.
     - Target language: `translate.default_target`, else `EN`.
     - The request ends after 2 seconds at the latest. With a hover.nvim that
       takes late answers the float shows "translating ..." meanwhile and the
-      editor stays usable; a failure is a warning notification. An older
-      hover.nvim asks synchronously: the editor waits and a failure is shown
-      in the float.
+      editor stays usable; a failure is a warning notification, shown only
+      while the cursor is still where you asked. An older hover.nvim asks
+      synchronously: the editor waits and a failure is shown in the float.
     - `hover = false` in |language-config| switches it off.
     - `:checkhealth language` reports whether it is registered and flagged
       `on_request`.
