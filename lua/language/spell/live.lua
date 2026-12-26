@@ -18,7 +18,7 @@ local M = {}
 local SOURCE = "language.spell"
 
 ---Debounce timers per buffer.
----@type table<integer, uv.uv_timer_t>
+---@type table<integer, table>  # a `lib.nvim.debounce` handle per buffer
 local timers = {}
 
 ---Buffers currently carrying live diagnostics.
@@ -109,38 +109,22 @@ function M.on_change(bufnr)
   if not M.should_scan(bufnr) then
     return
   end
-  local delay = cfg().scan_debounce_ms or 400
-  local t = timers[bufnr]
-  if not t then
-    local fresh = vim.uv.new_timer()
-    if not fresh then
-      return
-    end
-    t = fresh
-    timers[bufnr] = fresh
-  end
-  t:stop()
-  t:start(
-    delay,
-    0,
-    vim.schedule_wrap(function()
+  local pending = timers[bufnr]
+    or require("lib.nvim.debounce").new(function()
       if api.nvim_buf_is_valid(bufnr) then
         M.scan(bufnr)
       end
-    end)
-  )
+    end, cfg().scan_debounce_ms or 400)
+  timers[bufnr] = pending
+  pending.call()
 end
 
 ---Stop live scanning `bufnr` and clear its diagnostics.
 ---@param bufnr integer
 ---@return nil
 function M.detach(bufnr)
-  local t = timers[bufnr]
-  if t then
-    pcall(function()
-      t:stop()
-      t:close()
-    end)
+  if timers[bufnr] then
+    timers[bufnr].cancel()
     timers[bufnr] = nil
   end
   if attached[bufnr] then
