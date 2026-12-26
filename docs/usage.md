@@ -1,7 +1,7 @@
 # Usage
 
 ```vim
-:Spellcheck                 " check the current buffer (toggle session on/off)
+:Spellcheck                 " check the current buffer in the review panel
 :Spellcheck en cwd          " all text files under cwd (recursive, CLI preferred, otherwise native tree walking)
 :Spellcheck de path=~/notes " file or folder
 :Spellcheck clear           " end session, remove diagnostics
@@ -17,6 +17,8 @@
 :TranslateReplace DE cwd     " select files & overwrite in place (with confirmation)
 ```
 
-Default keymap: `<leader>ss` toggles the spell session in the current buffer
-(configurable). During a session: `<leader>z=` fix & advance, `<leader>z1`
-accept the first suggestion & advance, `]s` next issue.
+Default keymap: `<leader>ss` opens the review panel for the current buffer
+(configurable). With `spell.ui.view = "quickfix"` (or `"select"`) `:Spellcheck`
+and the key instead toggle a session with a list; during it `<leader>z=` fixes
+and advances, `<leader>z1` accepts the first suggestion and advances, `]s` jumps
+to the next issue.

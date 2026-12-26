@@ -7,8 +7,10 @@ writing.
 
 ## Start a spell session before you start typing, not after
 
-`<leader>ss` toggles a session on the current buffer. The point of doing
-it *before* writing prose (a commit message, a README section, this file)
+With `spell.ui.view = "quickfix"` (or `"select"`), `<leader>ss` toggles a
+session on the current buffer; with the default `"picker"` it opens the review
+panel once, and this section does not apply. The point of starting a session
+*before* writing prose (a commit message, a README section, this file)
 rather than after is that `]s` / `<leader>z=` / `<leader>z1` become a tight
 loop you interleave with writing, instead of a cleanup pass at the end:
 write a paragraph, `]s` through whatever got flagged, `<leader>z1` to
@@ -31,10 +33,9 @@ answering matters when a fix looks wrong:
   runs the language server's code action, not a suggestion picker —
   because there's no fixed word list to suggest from for a grammar issue.
 - **External CLIs (`typos`/`cspell`/`codespell`)** — only kick in for
-  `cwd`/`path` scope, and only if configured in
-  `spell.providers.cwd`/`.buffer`. Without one configured, `cwd`/`path`
-  falls back to a real recursive native disk walk, not just already-open
-  buffers — worth knowing before assuming `:Spellcheck en cwd` only
+  `cwd`/`path` scope, and only if listed in `spell.providers.cwd` (by default
+  `typos` is) and installed. Otherwise `cwd`/`path` falls back to a real
+  recursive native disk walk, not just already-open buffers — worth knowing before assuming `:Spellcheck en cwd` only
   checked what you had open.
 
 ## `:Spellcheck cwd` on a large repo: check what's actually configured first
@@ -44,8 +45,8 @@ provider is configured:
 
 | Providers configured | What runs |
 |---|---|
-| `typos`/`cspell`/`codespell` in `spell.providers.cwd` | A single external process across the whole tree — fast, one pass |
-| None configured | Native async walk, 20 files/tick, cancellable, skips `.git`/`node_modules`/`.venv`/`dist`/`build`/`target`/`.cache`/`__pycache__`, files >5MB, files over `max_file_lines` |
+| `typos`/`cspell`/`codespell` in `spell.providers.cwd` and installed | A single external process across the whole tree — fast, one pass |
+| None listed or installed | Native async walk, 20 files/tick, cancellable, skips `.git`/`node_modules`/`.venv`/`dist`/`build`/`target`/`.cache`/`__pycache__`, files >5MB, files over `max_file_lines` |
 
 The native fallback is genuinely usable on a mid-sized repo (it shows
 `lib.nvim.progress`), but on something large, install `typos` or `cspell`
@@ -82,10 +83,9 @@ is unaffected by this split — only the two commands changed.
 ## `--nocode` only matters when something actually gets written back
 
 `--nocode` skips fenced code blocks and every line that holds inline code (a
-lone backtick counts) during translation, prose on that line included. It's a
-no-op for `--output=popup`/`notify`/`clipboard` (nothing in the buffer
-changes anyway) — reach for it specifically on `--output=replace` /
-`:TranslateReplace` when the selection is a mixed prose+code block (a
+lone backtick counts) during translation, prose on that line included. It only
+acts with `--output=replace` and is ignored for every other output — reach for
+it on `--output=replace` / `:TranslateReplace` when the selection is a mixed prose+code block (a
 markdown file with inline `` `code` `` spans you don't want mangled).
 
 ## Multi-file translate: read the confirmation before `--files=replace`
@@ -148,8 +148,8 @@ single sentence's exception.
 ## Thesaurus is a single opt-in map, not a mode
 
 `require("language").synonyms()` (or its opt-in keymap) replaces the word
-under the cursor in place — there's no picker between multiple
-candidates by default, it takes the API's top result. Worth binding if
+under the cursor in place — a menu offers the candidates, and a count before
+the keymap (`3{lhs}`) takes the third one directly. Worth binding if
 you write prose regularly; not worth reaching for `:Translate` as a
 thesaurus substitute (translating a word to the same language doesn't
 reliably return synonyms the way Datamuse's `/words?rel_syn=` does).

@@ -28,9 +28,9 @@ for anything to translate.
   instead of inventing a synonym for a scope that already exists.
 - **Nothing blocks.** Every provider call goes through `lua/language/util/job/`
   and is cancellable; starting a new scan ends the running one. A synchronous
-  request over a directory tree is not an acceptable shortcut, and neither is
-  one behind a hover — see [`FEATURES/HOVER.md`](FEATURES/HOVER.md) for what
-  measurement found there.
+  request over a directory tree is not an acceptable shortcut. The one waiting
+  request is the hover contribution, asked only on demand and capped at 2 s —
+  see [`FEATURES/HOVER.md`](FEATURES/HOVER.md).
 - **Optional stays optional.** Every external tool is detected at runtime and
   its absence costs one feature, never the plugin. Declare tools that OS
   package managers actually carry in [`install.json`](install.json), and report
@@ -39,8 +39,8 @@ for anything to translate.
   edits. A flag that turns a showing command into an editing one is how the
   distinction gets lost — output modes that overwrite files confirm first.
 - Commands are registered through `lib.nvim.bindings.usercmd.composer`, keymaps
-  through `lib.nvim.bindings.keymap` as named actions. Every keymap is opt-in
-  and carries a `desc`.
+  through `lib.nvim.bindings.keymap` as named actions. Every keymap can be
+  switched off and carries a `desc`; new global keys are opt-in.
 - Descriptive commit messages.
 
 ## Project layout
@@ -62,8 +62,10 @@ for anything to translate.
 
 ## Adding a provider
 
-Spell and translate both resolve providers through a registry, so a new one is
-a file plus a registration rather than a change to the call sites.
+Translate engines are registered in
+`lua/language/translate/providers/registry.lua`, external spell checkers in
+`CLI_MODULES` of `lua/language/spell/core/collect.lua`: a new one is a file plus
+a registration rather than a change to the call sites.
 
 1. Add the module under `lua/language/spell/providers/` or
    `lua/language/translate/providers/`, modelled on the closest existing one.
@@ -83,8 +85,8 @@ a file plus a registration rather than a change to the call sites.
 
 ## Tests
 
-`TESTS/` is a headless spec suite. Every spec drives a module directly: no
-picker, no window, no external CLI, no network.
+`TESTS/` is a headless spec suite. The specs drive modules directly and need no
+network; a few run a real `curl` against a loopback server.
 
 ```
 bash scripts/test.sh

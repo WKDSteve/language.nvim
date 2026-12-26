@@ -1,14 +1,17 @@
 # Quickstart
 
-Open a file with prose in it and start a spell session — it stays on until you
-end it, and every finding becomes a diagnostic you can jump to:
+Open a file with prose in it and run a spell check. The review panel lists every
+finding; `<CR>` opens the actions for one (suggestions, ignore, add to the
+dictionary), `?` shows all keys, `q` closes it:
 
 ```vim
 :Spellcheck
 ```
 
-Inside the session, `]s` jumps to the next issue, `<leader>z=` picks a fix and
-advances, `<leader>z1` takes the first suggestion outright. Then:
+If you would rather work through diagnostics with a list beside the text, set
+`spell.ui.view = "quickfix"`: `:Spellcheck` then toggles a session in which `]s`
+jumps to the next issue, `<leader>z=` picks a fix and advances, `<leader>z1`
+takes the first suggestion outright. Then:
 
 ```vim
 :Spellcheck de path=~/notes   " a file or folder instead of this buffer

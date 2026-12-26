@@ -35,7 +35,8 @@ require("language").setup({
       cspell_server = { timeout_ms = 6000 }, -- how long one check of the cspell sidecar may take
     },
     ui = {
-      view = "picker",        -- "quickfix" forces the qf fallback
+      view = "picker",        -- the review panel; "quickfix": a session with the qf list;
+                              -- "select": the same with trouble.nvim when installed
       -- How long to wait after an LSP code action before re-reading the
       -- buffer. There is no completion signal to hook, so this is a guess at
       -- the server's latency -- raise it for a slow one.
@@ -60,14 +61,14 @@ require("language").setup({
 
     -- Performance/safety caps
     max_highlights = 100,   -- max inline diagnostics per buffer (panel still shows all of them)
-    max_file_lines = 20000, -- above this: no live scan
+    max_file_lines = 20000, -- above this: no live scan, and the native tree walk skips the file
     skip_readonly = true,
 
     -- Opt-in: additionally mark issues directly in the buffer via extmark,
     -- independent of vim.diagnostic.config().
     highlights = { enable = false, style = "underline" }, -- style: "underline"|"undercurl"
 
-    -- `panel` is global; `next`/`fix`/`fix1` are bound only during a quickfix session (ui.view = "quickfix")
+    -- `panel` is global; `next`/`fix`/`fix1` are bound only during a session (ui.view = "quickfix" or "select")
     keymaps = { panel = "<leader>ss", next = "]s", fix = "<leader>z=", fix1 = "<leader>z1" },
   },
   translate = {
@@ -76,7 +77,7 @@ require("language").setup({
     default_output = "popup",    -- popup | replace | buffer | vsplit | split | tab | insert | clipboard | notify
     default_langs = { "EN", "DE", "FR", "ZH", "JA" },
     nocode_default = false,
-    default_target = nil,        -- fixed target language for motion/visual maps; nil = selection
+    default_target = nil,        -- fixed target language for motion/visual maps and `:Translate!`; nil = ask
                                  -- (the hover falls back to "EN" instead: it has nowhere to ask from)
     timeout_ms = 8000,           -- per request: a large input is split into several, each gets this budget
     max_chars = 0,               -- lower the per-request block budget in bytes (DeepL: bytes + 8 per line; 0 = provider default)

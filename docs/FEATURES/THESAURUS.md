@@ -3,15 +3,16 @@
 ## Synonym replacement
 
 `require("language").synonyms()` replaces the word under the cursor with a
-synonym looked up from the free, keyless Datamuse API (async), or from a
-`custom` source/language if configured. Opt-in keymap.
+synonym looked up from the free, keyless Datamuse API (async), or from your own
+function (`source = "custom"` together with `custom`). A menu offers the
+synonyms. The keymap is opt-in; `enable = false` switches the feature off.
 
 The word goes to curl on stdin, not in its command line, which every process on
 the machine can read.
 
 - **Module:** `thesaurus/init.lua` (`replace_under_cursor`)
 - **Keymaps:** `opts.thesaurus.keymap` (off by default) — [keymaps](../BINDINGS.md#keymaps)
-- **Config:** `opts.thesaurus.keymap`, `opts.thesaurus.custom`
+- **Config:** `opts.thesaurus.keymap`, `opts.thesaurus.source`, `opts.thesaurus.custom`
 
 ### Taking the Nth synonym directly (2026-08-24)
 

@@ -1,8 +1,9 @@
 # language.nvim — Bindings
 
-All keymaps are opt-in (disable any of them by setting the config key to
-`false`) and carry a `desc`, so they show up in which-key (if installed) and
-`:map` without further work. Group labels ("Spell", "Grammar fix") are
+The spell keys are bound by default, the translate and thesaurus keys only when
+you set them. Disable any of them by setting the config key to `false`. All of
+them carry a `desc`, so they show up in which-key (if installed) and `:map`
+without further work. Group labels ("Spell", "Grammar fix") are
 registered with which-key automatically when `which_key.enable = true`
 (default), on whatever prefix the keys you configured actually share.
 
@@ -21,7 +22,7 @@ action per language, named `to_<LANG>`.
 
 | Mode | Default lhs        | Config key                | Action                                            |
 |------|---------------------|---------------------------|----------------------------------------------------|
-| n    | `<leader>ss`         | `spell.keymaps.panel`     | Toggle spell session (current buffer)              |
+| n    | `<leader>ss`         | `spell.keymaps.panel`     | Review the current buffer (like `:Spellcheck`)     |
 | n    | `]s`                 | `spell.keymaps.next`      | Jump to next spelling/grammar issue (session-local) |
 | n    | `<leader>z=`         | `spell.keymaps.fix`       | Apply/pick a fix for the issue under cursor (session-local) |
 | n    | `<leader>z1`         | `spell.keymaps.fix1`      | Apply the first suggestion directly (session-local) |
@@ -59,8 +60,10 @@ reported rather than clamped: substituting a different word than the one you
 counted would be an edit you did not ask for, and `z=` errors too.
 
 `next`, `fix`, and `fix1` are attached per-buffer while a spell session is
-active (see `lua/language/spell/init.lua`); the rest are global, registered
-once in `lua/language/bindings/keymaps/init.lua`.
+active (see `lua/language/spell/init.lua`). A session exists only with
+`spell.ui.view = "quickfix"` or `"select"`; the default review panel has its own
+keys ([FEATURES/SPELL.md](FEATURES/SPELL.md#spellgrammar-session)). The rest are
+global, registered once in `lua/language/bindings/keymaps/init.lua`.
 
 ## Keys in the translate window
 
@@ -105,7 +108,7 @@ only on an explicit request, never on its automatic trigger, because every
 answer is a network request carrying the word under the cursor. See
 [FEATURES/HOVER.md](FEATURES/HOVER.md).
 
-All three support tab-completion for language codes, scopes, and flags. Set
+The commands support tab-completion for language codes, scopes, and flags. Set
 `commands = false` in `setup()` to skip registering them entirely.
 
 An unrecognized `--flag` on `:Translate`/`:TranslateReplace` now reports a
