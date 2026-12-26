@@ -221,6 +221,27 @@ local function language(cfg)
   return (tostring(sl):match("%a%a")) or "en"
 end
 
+---How long `stop_sidecar` waits for the killed process to be gone (ms).
+local REAP_MS = 2000
+
+---@internal
+---Stop the sidecar. On Windows its process is killed by pid and awaited instead of `jobstop`: Neovim ends every
+---process whose parent pid equals the job's there, without comparing start times, so `jobstop` can take a stranger
+---along whose dead parent had that pid before. The sidecar starts no processes of its own.
+---@param jid integer
+local function stop_sidecar(jid)
+  if fn.has("win32") == 1 then
+    local ok, pid = pcall(fn.jobpid, jid)
+    if ok and pid and pid > 0 then
+      vim.uv.kill(pid, "sigkill")
+      if fn.jobwait({ jid }, REAP_MS)[1] ~= -1 then
+        return
+      end
+    end
+  end
+  pcall(fn.jobstop, jid)
+end
+
 -- Kill the sidecar when Neovim exits. Registered on the first successful start (not at require time),
 -- so loading this module has no side effect; there is nothing to kill before a sidecar exists.
 local exit_hook_registered = false
@@ -231,7 +252,7 @@ local function register_exit_hook()
   exit_hook_registered = true
   require("lib.nvim.bindings.autocmd").create("VimLeavePre", function()
     if state.jid and state.jid > 0 then
-      pcall(fn.jobstop, state.jid)
+      stop_sidecar(state.jid)
     end
   end, {
     group = "language_nvim_cspell_server",
@@ -316,7 +337,7 @@ local function ensure_started(cfg, cb)
             return
           end
           state.failed = true
-          pcall(fn.jobstop, jid)
+          stop_sidecar(jid)
           warn_once("cspell server: not ready in time -- showing results from other providers only")
           flush_start(false)
         end)
