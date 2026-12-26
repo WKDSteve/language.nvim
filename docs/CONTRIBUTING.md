@@ -29,8 +29,9 @@ for anything to translate.
 - **Nothing blocks.** Every provider call goes through `lua/language/util/job/`
   and is cancellable; starting a new scan ends the running one. A synchronous
   request over a directory tree is not an acceptable shortcut. The one waiting
-  request is the hover contribution, asked only on demand and capped at 2 s —
-  see [`FEATURES/HOVER.md`](FEATURES/HOVER.md).
+  request is the hover contribution under a hover.nvim without late answers,
+  asked only on demand and capped at 2 s — see
+  [`FEATURES/HOVER.md`](FEATURES/HOVER.md).
 - **Optional stays optional.** Every external tool is detected at runtime and
   its absence costs one feature, never the plugin. Declare tools that OS
   package managers actually carry in [`install.json`](install.json), and report

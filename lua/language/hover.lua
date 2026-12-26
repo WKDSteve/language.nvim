@@ -23,11 +23,13 @@
 --- a time. It is the same class of thing hover.nvim's own `links.fetch` is off
 --- by default for, and the same answer: only when asked, in as many words.
 ---
---- **It blocks, and that is a deliberate trade rather than an oversight.**
---- `hover.registry.position_at` is synchronous: a contribution returns its
---- content or it does not answer. There is no way to hand back a placeholder
---- and fill it in later, so a translation is waited for. Measured against the
---- keyless Google endpoint on 2026-09-03, one word, five words times two runs:
+--- **It answers later where hover.nvim can take a late answer**, and blocks
+--- where it cannot. A hover.nvim that hands the contribution `on_result` gets a
+--- pending answer at once: the editor stays usable and the request is ended
+--- when nobody waits for it any more. An older hover.nvim asks synchronously,
+--- so there the translation is waited for. Both ways end after
+--- `HOVER_TIMEOUT_MS`. Measured against the keyless Google endpoint on
+--- 2026-09-03, one word, five words times two runs:
 ---
 ---     hover           929 ms / 452 ms
 ---     threshold       514 ms / 663 ms
@@ -36,10 +38,10 @@
 ---     measurement     676 ms / 582 ms
 ---
 --- 448-929 ms, which is the same order as sandbox.nvim's container lookups
---- (286-754 ms) and is only bearable because nobody arrives here by accident.
---- The wait is capped well below `translate.timeout_ms`: that budget is for a
---- command, which runs in the background and can be cancelled, and this one
---- holds the editor. See `HOVER_TIMEOUT_MS`.
+--- (286-754 ms): bearable as a block only because nobody arrives here by
+--- accident, and better not spent blocking at all. The wait is capped well
+--- below `translate.timeout_ms`: that budget is for a command, and this one is
+--- for a reader looking at a float.
 ---
 --- **What that measurement also found, and it is the more important half:**
 --- every one of those requests came back **HTTP 429** with Google's "your
@@ -60,15 +62,15 @@ require("language.translate.@types")
 
 local M = {}
 
---- How long a hover may hold the editor waiting for a translation.
+--- How long a hover waits for a translation, in either mode.
 ---
 --- Deliberately not `translate.timeout_ms` (8 s by default). That budget
---- belongs to `:Translate`, which runs asynchronously and can be superseded by
---- the next run; this one is spent inside `position_at`, with the editor
---- unable to redraw. Measured worst case above is 929 ms, so this is roughly
---- twice the slowest observed answer and a fifth of what a command would wait.
+--- belongs to `:Translate`; this one is for a float somebody is waiting on, and
+--- for an older hover.nvim it is time the editor cannot redraw. Measured worst
+--- case above is 929 ms, so this is roughly twice the slowest observed answer.
+--- hover.nvim has no timeout of its own for a late answer.
 ---@type integer
-local HOVER_TIMEOUT_MS = 2000
+M.HOVER_TIMEOUT_MS = 2000
 
 ---@type boolean
 local _registered = false
@@ -122,7 +124,69 @@ local function explain_failure(err)
 end
 
 ---@internal
---- Ask the configured provider for one word, and wait for it.
+--- Start the configured provider for one word. `done` gets the translation or
+--- the reason there is none; it may run before this returns, and from any
+--- context.
+---@param word string
+---@param target string
+---@param done fun(lines: string[]|nil, err: string|nil)
+---@return Language.Job|nil job
+local function request(word, target, done)
+  local ok_registry, registry = pcall(require, "language.translate.providers.registry")
+  if not ok_registry then
+    done(nil, "translate providers unavailable")
+    return nil
+  end
+
+  local c = translate_cfg()
+  local provider, resolve_err = registry.resolve(c)
+  if not provider then
+    done(nil, resolve_err or "no translate engine available")
+    return nil
+  end
+
+  local ok_call, job = pcall(provider.translate, { word }, target, nil, c, function(ok, result)
+    if not ok then
+      done(nil, explain_failure(result))
+    elseif type(result) ~= "table" or #result == 0 then
+      done(nil, "the endpoint answered with nothing")
+    else
+      done(result, nil)
+    end
+  end)
+  if not ok_call then
+    done(nil, tostring(job))
+    return nil
+  end
+  return job
+end
+
+---@internal
+---@param job Language.Job|nil
+local function cancel_job(job)
+  if type(job) == "table" and type(job.cancel) == "function" then
+    pcall(job.cancel)
+  end
+end
+
+---@internal
+---@return string
+local function no_answer_in_time()
+  return ("no answer within %d ms"):format(M.HOVER_TIMEOUT_MS)
+end
+
+---@internal
+---@param word string
+---@param target string
+---@param lines string[]
+---@return table content
+local function answer_content(word, target, lines)
+  return { lines = lines, title = ("%s -> %s"):format(word, target) }
+end
+
+---@internal
+--- The old way, for a hover.nvim that cannot take a late answer: wait, and put
+--- a failure into the float.
 ---
 --- `vim.wait` with a predicate rather than a busy loop: it processes events, so
 --- the job's exit callback runs while this waits. A timeout cancels the job --
@@ -130,70 +194,22 @@ end
 --- dismissed, or in the next one.
 ---@param word string
 ---@param target string
----@return string[]|nil lines
----@return string|nil err
-local function translate_blocking(word, target)
-  local ok_registry, registry = pcall(require, "language.translate.providers.registry")
-  if not ok_registry then
-    return nil, "translate providers unavailable"
-  end
-
-  local c = translate_cfg()
-  local provider, resolve_err = registry.resolve(c)
-  if not provider then
-    return nil, resolve_err or "no translate engine available"
-  end
-
-  local done, answered_ok, answer = false, false, nil
-  local ok_call, job = pcall(provider.translate, { word }, target, nil, c, function(ok, result)
-    done, answered_ok, answer = true, ok, result
+---@return table content
+local function answer_blocking(word, target)
+  local done, lines, err = false, nil, nil
+  local job = request(word, target, function(l, e)
+    done, lines, err = true, l, e
   end)
-  if not ok_call then
-    return nil, tostring(job)
-  end
 
-  vim.wait(HOVER_TIMEOUT_MS, function()
+  vim.wait(M.HOVER_TIMEOUT_MS, function()
     return done
   end, 20)
 
   if not done then
-    if type(job) == "table" and type(job.cancel) == "function" then
-      pcall(job.cancel)
-    end
-    return nil, ("no answer within %d ms"):format(HOVER_TIMEOUT_MS)
+    cancel_job(job)
+    err = no_answer_in_time()
   end
 
-  if not answered_ok then
-    return nil, explain_failure(answer)
-  end
-  if type(answer) ~= "table" or #answer == 0 then
-    return nil, "the endpoint answered with nothing"
-  end
-  return answer, nil
-end
-
---- The position preview hover.nvim asks for.
----
---- Declines -- returns `nil` -- rather than answering with an error whenever
---- there is nothing to translate: no word under the cursor, or the word is
---- what the target language already is. Declining is not the same as failing,
---- and hover.nvim treats it differently: a declined contribution is not a page
---- the reader has to step past with `<M-n>`.
----
---- A failure *after* a word was found does answer, because by then the reader
---- asked a question and silence would read as "hover.nvim is broken".
----@param bufnr integer
----@param row integer 1-based
----@param col integer 0-based
----@return { lines: string[], title?: string, highlight?: string }|nil content hover.nvim's `Hover.Content`, written out rather than referenced: hover.nvim is an optional dependency and its types are not on this workspace's path.
-function M.position(bufnr, row, col)
-  local word = require("language.scope").cword_at(bufnr, row, col)
-  if not word then
-    return nil
-  end
-
-  local target = M.target()
-  local lines, err = translate_blocking(word, target)
   if not lines then
     return {
       lines = { ("%s: %s"):format(word, err or "translation failed") },
@@ -201,11 +217,127 @@ function M.position(bufnr, row, col)
       highlight = "HoverError",
     }
   end
+  return answer_content(word, target, lines)
+end
+
+---@internal
+--- A failure of the late way. The contribution declines, so the float has no
+--- place for the reason: it is notified, or nobody would learn that the
+--- endpoint refused.
+---@param word string
+---@param err string|nil
+local function report_failure(word, err)
+  local message = ("%s: %s"):format(word, err or "translation failed")
+  vim.schedule(function()
+    require("lib.nvim.notify").create("[language.hover]").warn(message)
+  end)
+end
+
+---@internal
+--- Answer through `on_result`: exactly once, unless hover.nvim called `cancel`
+--- first. An answer that is there before this returns is returned directly.
+---@param word string
+---@param target string
+---@param on_result fun(content: table|nil)
+---@return table|nil content
+local function answer_later(word, target, on_result)
+  local settled, returned = false, false
+  local content ---@type table|nil
+  local job ---@type Language.Job|nil
+  local timer ---@type uv.uv_timer_t|nil
+
+  local function stop_timer()
+    if timer and not timer:is_closing() then
+      timer:stop()
+      timer:close()
+    end
+    timer = nil
+  end
+
+  ---@param lines string[]|nil
+  ---@param err string|nil
+  local function settle(lines, err)
+    if settled then
+      return
+    end
+    settled = true
+    stop_timer()
+    if lines then
+      content = answer_content(word, target, lines)
+    else
+      report_failure(word, err)
+    end
+    if returned then
+      on_result(content)
+    end
+  end
+
+  job = request(word, target, settle)
+  returned = true
+  if settled then
+    return content
+  end
+
+  timer = vim.uv.new_timer()
+  if timer then
+    vim.uv.update_time() -- the loop clock is stale after synchronous work
+    timer:start(
+      M.HOVER_TIMEOUT_MS,
+      0,
+      vim.schedule_wrap(function()
+        if settled then
+          return
+        end
+        cancel_job(job)
+        settle(nil, no_answer_in_time())
+      end)
+    )
+  end
 
   return {
-    lines = lines,
-    title = ("%s -> %s"):format(word, target),
+    pending = true,
+    title = ("translate -> %s"):format(target),
+    lines = { ("%s: translating ..."):format(word) },
+    cancel = function()
+      if settled then
+        return
+      end
+      settled = true
+      stop_timer()
+      cancel_job(job)
+    end,
   }
+end
+
+--- The position preview hover.nvim asks for.
+---
+--- Declines -- returns `nil` -- rather than answering with an error whenever
+--- there is nothing to translate: no word under the cursor. Declining is not
+--- the same as failing, and hover.nvim treats it differently: a declined
+--- contribution is not a page the reader has to step past with `<M-n>`.
+---
+--- With `on_result` (hover.nvim with late answers) the result is a pending
+--- table and the translation arrives through `on_result`; a failure or a
+--- timeout declines there and is notified. Without it the call blocks, and a
+--- failure *after* a word was found is answered in the float, because by then
+--- the reader asked a question and silence would read as "hover.nvim is
+--- broken".
+---@param bufnr integer
+---@param row integer 1-based
+---@param col integer 0-based
+---@param on_result? fun(content: table|nil) passed by a hover.nvim that takes a late answer
+---@return { lines: string[], title?: string, highlight?: string, pending?: boolean, cancel?: fun() }|nil content hover.nvim's `Hover.Content`, written out rather than referenced: hover.nvim is an optional dependency and its types are not on this workspace's path.
+function M.position(bufnr, row, col, on_result)
+  local word = require("language.scope").cword_at(bufnr, row, col)
+  if not word then
+    return nil
+  end
+
+  local target = M.target()
+  if type(on_result) == "function" then
+    return answer_later(word, target, on_result)
+  end
+  return answer_blocking(word, target)
 end
 
 --- Whether the contribution is registered with hover.nvim right now.

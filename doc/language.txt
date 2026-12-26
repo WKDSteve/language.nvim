@@ -234,8 +234,11 @@ hover.nvim nothing registers and nothing is missing.
       hover trigger never sends the word under the cursor to a translation
       endpoint; only `:Hover show` (or a key bound to it) does.
     - Target language: `translate.default_target`, else `EN`.
-    - It waits for the answer, at most 2 seconds (hover.nvim asks
-      synchronously); a failure is shown in the float, not as an error.
+    - The request ends after 2 seconds at the latest. With a hover.nvim that
+      takes late answers the float shows "translating ..." meanwhile and the
+      editor stays usable; a failure is a warning notification. An older
+      hover.nvim asks synchronously: the editor waits and a failure is shown
+      in the float.
     - `hover = false` in |language-config| switches it off.
     - `:checkhealth language` reports whether it is registered and flagged
       `on_request`.

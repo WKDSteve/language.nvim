@@ -45,12 +45,19 @@ words.
 hover.nvim that does not know `on_request` would ignore it and ask on every
 quiet moment, which is the one failure here nobody would notice from outside.
 
-## It blocks the editor, and that is measured rather than hoped
+## It answers later, and blocks only with an older hover.nvim
 
-`hover.registry.position_at` is synchronous: a contribution returns its content
-or it does not answer. There is no placeholder to hand back and fill in later,
-so the translation is waited for. Measured against the keyless Google endpoint
-on 2026-09-03, one word, two runs each:
+A hover.nvim that takes [late answers](https://github.com/WKDSteve/hover.nvim/blob/main/docs/api.md#an-answer-that-comes-later)
+hands the contribution an `on_result` function. The float then shows
+*translating ...* and is filled when the translation arrives; the editor stays
+usable, and the request is ended when nobody waits for it any more (the float
+was closed, the pointer left, another request was made).
+
+An older hover.nvim asks synchronously: a contribution returns its content or
+it does not answer, so there the translation is waited for.
+
+How long a round trip takes, measured against the keyless Google endpoint on
+2026-09-03, one word, two runs each:
 
 | Word | Run 1 | Run 2 |
 | --- | --- | --- |
@@ -60,11 +67,11 @@ on 2026-09-03, one word, two runs each:
 | deliberately | 590 ms | 452 ms |
 | measurement | 676 ms | 582 ms |
 
-448–929 ms — the same order as sandbox.nvim's container lookups (286–754 ms),
-and bearable only because nobody arrives here by accident. The wait is capped
-at **2 s**, deliberately not `translate.timeout_ms` (8 s): that budget belongs
-to `:Translate`, which runs in the background and can be superseded by the next
-run, while this one holds the editor and cannot redraw.
+448–929 ms — the same order as sandbox.nvim's container lookups (286–754 ms).
+In both modes the wait ends at **2 s**, deliberately not
+`translate.timeout_ms` (8 s): that budget belongs to `:Translate`, while this
+one is for a float somebody is looking at — and, with an older hover.nvim, an
+editor that cannot redraw.
 
 ## What that measurement actually found
 
@@ -81,9 +88,11 @@ be discovered:
 
 - **The failure is named.** `vim.json.decode` on an HTML page reports "invalid
   translation response" — true, and indistinguishable from a parse bug. The
-  float says *the endpoint answered with a page, not a translation (rate limit
+  message says *the endpoint answered with a page, not a translation (rate limit
   or block)* instead, because those are different problems with different
-  fixes.
+  fixes. With late answers it is a warning notification and the contribution
+  declines, so the next one is asked; with an older hover.nvim it is shown in
+  the float.
 - **The engine is replaceable.** `translate.engine = "deepl"` with a key, or
   `"shell"`, or a `custom` command — the hover asks whatever the provider chain
   resolves to, not Google specifically.
@@ -95,7 +104,7 @@ be discovered:
 The fallback lives in the hover rather than in `DEFAULTS` because `nil` already
 means something there: *ask*, which is what the operator and visual maps do
 when no target is fixed. A hover has nowhere to ask from — it is handed a
-cursor position and must return content — so it needs an answer rather than a
+cursor position and answers with content — so it needs an answer rather than a
 question. English is the one a reader of an unfamiliar language most often
 wants; setting `default_target` moves the hover and the maps together.
 
@@ -113,6 +122,6 @@ off, hover.nvim is not installed, it is installed but too old to honour
 ## What no spec covers
 
 `TESTS/hover_spec.lua` drives the word-finding, the target resolution, both
-refusal paths and the registration shape — with the provider and hover.nvim
-both stubbed, so it never touches the network. What it cannot be asked is
-whether the endpoint answers, and on 2026-09-03 it did not.
+refusal paths, the late answer (delivery, cancel, timeout) and the registration
+shape — with the provider and hover.nvim both stubbed, so it never touches the
+network. What it cannot be asked is whether the endpoint answers, and on 2026-09-03 it did not.

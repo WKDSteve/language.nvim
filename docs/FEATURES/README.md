@@ -43,6 +43,6 @@ only that it exists.
   vocabulary every command parses the same way, the cancellable async job
   layer, the `lib.nvim.deps` install popup, and how the bindings are composed.
 - **[HOVER.md](HOVER.md)** — the word under the cursor, translated into a
-  hover.nvim float: why it is asked only on request, what it costs to block
-  for, and the HTTP 429 that measurement found waiting behind the keyless
-  endpoint.
+  hover.nvim float: why it is asked only on request, how the answer arrives
+  later (and blocks with an older hover.nvim), and the HTTP 429 that measurement
+  found waiting behind the keyless endpoint.

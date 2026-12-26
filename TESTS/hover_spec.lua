@@ -49,7 +49,7 @@ return function(H)
         resolve = function()
           return {
             name = "stub",
-            translate = function(_lines, _target, _source, _cfg, cb)
+            translate = function(_, _, _, _, cb)
               cb(ok, answer)
               return nil
             end,
@@ -175,6 +175,140 @@ return function(H)
       "nothing",
       "an empty success is a failure: an empty float would look like a decline"
     )
+
+    -- A late answer ------------------------------------------------------------
+    -- A hover.nvim with late answers passes `on_result`: the contribution must
+    -- not wait, and calls it exactly once unless `cancel` ran first.
+
+    --- A provider that answers only when told to, and counts its cancels.
+    ---@return { answer?: fun(ok: boolean, result: any), cancels: integer }
+    local function stub_slow_provider()
+      local seen = { cancels = 0 }
+      package.loaded["language.translate.providers.registry"] = {
+        resolve = function()
+          return {
+            name = "slow",
+            translate = function(_, _, _, _, cb)
+              seen.answer = cb
+              return {
+                cancel = function()
+                  seen.cancels = seen.cancels + 1
+                end,
+              }
+            end,
+          }
+        end,
+      }
+      return seen
+    end
+
+    local real_notify_module = package.loaded["lib.nvim.notify"]
+    local warnings = {} ---@type string[]
+    package.loaded["lib.nvim.notify"] = {
+      create = function()
+        return {
+          warn = function(msg)
+            warnings[#warnings + 1] = msg
+          end,
+        }
+      end,
+    }
+
+    local results = {} ---@type table[]
+    local function on_result(answer)
+      results[#results + 1] = { content = answer }
+    end
+
+    local function ask_late()
+      results, warnings = {}, {}
+      return hover.position(buf, 1, 4, on_result)
+    end
+
+    --- Let scheduled callbacks and due timers run.
+    local function drain(ms)
+      vim.wait(ms or 20, function()
+        return false
+      end, 5)
+    end
+
+    local timeout = hover.HOVER_TIMEOUT_MS
+    hover.HOVER_TIMEOUT_MS = 10000
+
+    local slow = stub_slow_provider()
+    local pending = ask_late()
+    ---@cast pending -nil
+    H.eq(pending.pending, true, "no answer yet: pending")
+    H.contains(pending.lines[1], "threshold", "the placeholder names the word")
+    H.eq(#results, 0, "nothing delivered before the provider answers")
+    slow.answer(true, { "Schwelle" })
+    H.eq(#results, 1, "delivered through on_result")
+    H.eq(results[1].content.lines[1], "Schwelle", "with the translation")
+    H.contains(results[1].content.title, "threshold", "and the usual title")
+    slow.answer(true, { "again" })
+    pending.cancel()
+    H.eq(#results, 1, "exactly once")
+    H.eq(slow.cancels, 0, "cancel after the answer ends nothing")
+
+    slow = stub_slow_provider()
+    pending = ask_late()
+    ---@cast pending -nil
+    pending.cancel()
+    pending.cancel()
+    slow.answer(true, { "Schwelle" })
+    drain()
+    H.eq(slow.cancels, 1, "cancel ends the request, once")
+    H.eq(#results, 0, "and nothing is delivered afterwards")
+    H.eq(#warnings, 0, "nor reported: nobody waits")
+
+    slow = stub_slow_provider()
+    ask_late()
+    slow.answer(false, "invalid translation response")
+    drain()
+    H.eq(#results, 1, "a failure ends the question")
+    H.eq(results[1].content, nil, "as a decline")
+    H.eq(#warnings, 1, "and the reason is notified")
+    H.contains(warnings[1], "rate limit", "named as what it is")
+
+    hover.HOVER_TIMEOUT_MS = 30
+    slow = stub_slow_provider()
+    ask_late()
+    vim.wait(2000, function()
+      return #results > 0 and #warnings > 0
+    end, 5)
+    H.eq(#results, 1, "a silent provider is given up on")
+    H.eq(results[1].content, nil, "as a decline")
+    H.eq(slow.cancels, 1, "and its request is ended")
+    H.contains(warnings[1], "no answer within 30 ms", "with the reason")
+    slow.answer(true, { "too late" })
+    H.eq(#results, 1, "a later answer is ignored")
+
+    -- Without on_result the same silent provider is waited for, and the float
+    -- carries the reason.
+    slow = stub_slow_provider()
+    local blocked = hover.position(buf, 1, 4)
+    ---@cast blocked -nil
+    H.eq(blocked.pending, nil, "no on_result: a finished answer")
+    H.eq(blocked.highlight, "HoverError", "a timeout is shown as an error")
+    H.eq(slow.cancels, 1, "and the request is ended")
+
+    hover.HOVER_TIMEOUT_MS = 10000
+    stub_provider(true, { "Schwelle" })
+    local direct = ask_late()
+    ---@cast direct -nil
+    H.eq(direct.pending, nil, "answered at once: returned, not pending")
+    H.eq(direct.lines[1], "Schwelle", "with the translation")
+    H.eq(#results, 0, "on_result is not used then")
+
+    stub_provider(false, "curl not found")
+    H.eq(ask_late(), nil, "an immediate failure declines")
+    drain()
+    H.eq(#results, 0, "without on_result")
+    H.eq(#warnings, 1, "and is notified")
+
+    H.eq(hover.position(buf, 1, 3, on_result), nil, "no word: declined with on_result too")
+
+    hover.HOVER_TIMEOUT_MS = timeout
+    package.loaded["lib.nvim.notify"] = real_notify_module
 
     -- Registration -------------------------------------------------------------
     stub_hover()
