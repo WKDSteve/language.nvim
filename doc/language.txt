@@ -45,7 +45,8 @@ long/blocking work asynchronously with cancellation and timeouts.
     - curl (for translation)
     - WKDSteve/ui.nvim: the default :Translate popup, the spell panel and
       the pickers need it; everything else works without it
-    - Optional: folke/trouble.nvim (nicer list; pcall-guarded)
+    - Optional: folke/trouble.nvim (nicer list for a session with
+      `spell.ui.view = "select"`)
     - Optional spell CLIs: typos, cspell, codespell
     - Optional grammar LSP: harper_ls, ltex
     - Optional: trans (translate-shell) for the "shell" engine
@@ -566,7 +567,7 @@ instant.
                                                         *language-spell-silencing*
 Silencing false positives~
 Besides the dictionary (`zg` / "Add to dictionary") and the ignore list, inline
-directives silence spots without touching any list:
+directives silence the native findings without touching any list:
     language:disable-line        skip the line the directive is on
     language:disable-next-line    skip the following line
     language:disable-file         skip the whole buffer
@@ -590,9 +591,10 @@ the panel apply the pick to every occurrence of the word in the buffer; set it
 to false to replace only the exact occurrence.
 
 After each action the panel re-scans and re-opens. Set `view = "quickfix"` for
-the classic diagnostics + quickfix/Trouble session flow with z= fixing.
-The session keys `spell.keymaps.fix`, `fix1` and `next` are bound only in such
-a quickfix session, not while the panel (`view = "picker"`) is used.
+the classic diagnostics + quickfix session flow with z= fixing, or "select" for
+the same with trouble.nvim when installed. The session keys
+`spell.keymaps.fix`, `fix1` and `next` are bound only in such a session, not
+while the panel (`view = "picker"`) is used.
 
                                                      *language-spell-highlights*
 Buffer highlights (opt-in)~
