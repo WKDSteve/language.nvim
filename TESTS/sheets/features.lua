@@ -30,6 +30,8 @@ return {
     surface = { "command:TranslateOffice" },
     docs = "docs/FEATURES/TRANSLATE.md",
   },
+  -- No feature sheet: translate-deepl-live.sheet.lua drives the real service and needs an API key, so it does not count as
+  -- the feature sheet: a skipped feature sheet is red on CI. TESTS/translate_deepl_broken_answer_spec.lua runs headless.
   {
     id = "language.translate-deepl",
     title = "The DeepL engine (translate.engine = 'deepl'): the same curl request with the API key on stdin",
@@ -37,6 +39,7 @@ return {
     docs = "docs/FEATURES/TRANSLATE.md",
     perf = "manual:needs a DeepL account (API key); its start is the lib.nvim.net.curl line of language.translate",
   },
+  -- No feature sheet: translate-shell-live.sheet.lua needs a real `trans`, so it does not count as the feature sheet.
   {
     id = "language.translate-shell",
     title = "The translate-shell engine (translate.engine = 'shell'): `trans` per block",
@@ -44,6 +47,7 @@ return {
     docs = "docs/FEATURES/TRANSLATE.md",
     perf = "skip:trans is on few machines and none of the CI runners; its start is the language.util.job line of language.translate",
   },
+  -- No feature sheet: the program is the user's own; TESTS/translate_custom_stdin_curl_spec.lua checks the run.
   {
     id = "language.translate-custom",
     title = "A custom translation command (translate.custom.cmd): the user's own argv per block",
@@ -69,6 +73,8 @@ return {
     surface = { "command:Spellcheck", "config:spell.providers.cwd" },
     docs = "docs/FEATURES/SPELL.md",
   },
+  -- No feature sheet: language.spell-project has the sheet for the same scan; TESTS/spell_providers_cli_spec.lua and the
+  -- spell_codespell_*_spec.lua files check the other programs.
   {
     id = "language.spell-cli-oneshot",
     title = "The other project scanners in spell.providers.cwd: cspell, codespell or a custom CLI, one process per scan",
@@ -82,6 +88,7 @@ return {
     surface = { "binding:<leader>ss", "config:spell.providers.buffer" },
     docs = "docs/FEATURES/SPELL.md",
   },
+  -- No feature sheet: needs hover.nvim; TESTS/hover_spec.lua checks the preview.
   {
     id = "language.hover-translate",
     title = ":Hover show over a word answers with its translation (a hover.nvim preview, the engine's curl request)",
@@ -90,6 +97,7 @@ return {
     -- hover.nvim is no dependency of the sheets' minimal init; the installed config has both.
     perf = "user",
   },
+  -- No feature sheet: needs a tree of filetree.nvim; TESTS/tree_actions_spec.lua checks both actions.
   {
     id = "language.tree-actions",
     title = "'Spell check this' and 'Translate this' on a node of a tree view (filetree.nvim)",
