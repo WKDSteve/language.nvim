@@ -32,10 +32,12 @@ return function(H)
     H.eq(table.concat(rels, ","), "a.md,sub/b.md", "only .md files, node_modules skipped, sorted")
 
     -- the walk never enters node_modules (pruned by `skip`, not dropped afterwards)
-    local real_dir = vim.fs.dir
+    local literal = require("lib.nvim.fs.literal")
+    local seam = type(literal.dir) == "function" and literal or vim.fs
+    local real_dir = seam.dir
     local entered = {}
     ---@diagnostic disable-next-line: duplicate-set-field
-    vim.fs.dir = function(path, opts)
+    seam.dir = function(path, opts)
       local inner = opts.skip
       local o = vim.tbl_extend("force", opts, {
         skip = function(sub)
@@ -50,7 +52,7 @@ return function(H)
     end
     local walked_ok = pcall(files.gather, dir, cfg)
     ---@diagnostic disable-next-line: duplicate-set-field
-    vim.fs.dir = real_dir
+    seam.dir = real_dir
     H.ok(walked_ok, "gather survives the wrapped walk")
     H.eq(table.concat(entered, ","), "sub", "node_modules is pruned while walking, sub is entered")
 
@@ -71,14 +73,13 @@ return function(H)
     -- has no notify stub, same note native_spec.lua gives for its own
     -- sibling case); what's verified is that a walk error degrades gracefully
     -- rather than propagating out of gather().
-    local orig_fs_dir = vim.fs.dir
-    vim.fs.dir = function()
+    seam.dir = function()
       return function()
         error("simulated walk failure")
       end
     end
     local ok_call, partial = pcall(files.gather, dir, cfg)
-    vim.fs.dir = orig_fs_dir
+    seam.dir = real_dir
     H.ok(ok_call, "a walk that fails partway does not raise out of gather()")
     H.eq(#partial, 0, "and yields whatever was gathered before the failure (here: nothing)")
 

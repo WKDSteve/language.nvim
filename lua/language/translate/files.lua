@@ -24,6 +24,7 @@ local fn = vim.fn
 
 local notify = require("lib.nvim.notify").create("[language.translate]")
 local write_atomic = require("lib.nvim.fs.write.atomic")
+local dir_entries = require("language.util.dir")
 
 local M = {}
 
@@ -68,7 +69,7 @@ function M.gather(dir, c)
   local out = {}
   local ok, err = pcall(function()
     for name, typ in
-      vim.fs.dir(dir, {
+      dir_entries(dir, {
         depth = 24,
         -- never enter an ignored folder: walking node_modules/.git and dropping the entries
         -- afterwards cost 600 ms on a 7 000-file vault (measured 2026-11-17)

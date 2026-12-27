@@ -407,6 +407,8 @@ end
 -- unsaved edits are reflected). Chunked via `vim.schedule` so large trees
 -- don't block the editor.
 
+local dir_entries = require("language.util.dir")
+
 ---Directory names never descended into.
 ---@type table<string, true>
 local TREE_IGNORE_DIR = {
@@ -434,7 +436,7 @@ local function gather_tree_files(dir)
   local out = {}
   local ok, err = pcall(function()
     for name, typ in
-      vim.fs.dir(dir, {
+      dir_entries(dir, {
         depth = 24,
         -- never enter an ignored folder: walking node_modules/.git and dropping the entries
         -- afterwards cost 600 ms on a 7 000-file vault (measured 2026-11-17)
