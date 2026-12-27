@@ -118,25 +118,70 @@ local function build_line(para)
   para.line, para.slots, para.edges = line, slots, edges
 end
 
--- `<a:p>` / `<w:p>` but not `<a:pPr>`, `<w:pict>`, ...; the body up to the next end tag of the same kind.
+-- `<a:p>` / `<w:p>` but not `<a:pPr>`, `<w:pict>`, ... A Word paragraph that anchors a text box holds further
+-- paragraphs inside it: each one has the parts of its body that no paragraph inside it takes.
 ---@internal
 ---@param xml string
----@param fn fun(prefix: string, body: string, from: integer, to: integer)  -- from / to: the body inside xml
-local function each_paragraph(xml, fn)
-  local pos = 1
+---@return { prefix: string, at: integer, spans: integer[][] }[] paragraphs  -- in document order; spans: { from, to }
+local function paragraphs(xml)
+  local found, open, pos = {}, {}, 1
   while true do
-    local s, e, prefix = xml:find("<([aw]):p[ >]", pos)
+    local s, e, slash, prefix, after = xml:find("<(/?)([aw]):p([ />])", pos)
     if not s then
-      return
+      break
     end
-    local close = "</" .. prefix .. ":p>"
-    local cs, ce = xml:find(close, e, true)
-    if not cs then
-      return
+    pos = e + 1
+    local top = open[#open]
+    if slash == "" then
+      local stop = after == ">" and e or xml:find(">", e, true)
+      if not stop then
+        break
+      end
+      -- (`<w:p/>` and `<w:p .../>` have no body and no end tag)
+      if after ~= "/" and xml:sub(stop - 1, stop - 1) ~= "/" then
+        if top then
+          top.spans[#top.spans + 1] = { top.from, s - 1 }
+        end
+        open[#open + 1] = { prefix = prefix, at = s, from = stop + 1, spans = {} }
+      elseif top then
+        top.spans[#top.spans + 1] = { top.from, s - 1 }
+        top.from = stop + 1
+      end
+      pos = stop + 1
+    elseif after == ">" and top and top.prefix == prefix then
+      top.spans[#top.spans + 1] = { top.from, s - 1 }
+      found[#found + 1] = top
+      open[#open] = nil
+      if open[#open] then
+        open[#open].from = e + 1
+      end
     end
-    fn(prefix, xml:sub(e + 1, cs - 1), e + 1, cs - 1)
-    pos = ce + 1
   end
+  table.sort(found, function(x, y)
+    return x.at < y.at
+  end)
+  return found
+end
+
+---@internal
+---@param prefix string
+---@return string  -- the pattern of a `t` element: its attributes and its text
+local function t_pattern(prefix)
+  return "<" .. prefix .. ":t(%s?[^>/]*)>([^<]*)</" .. prefix .. ":t>"
+end
+
+---@internal
+---@param xml string
+---@param para { prefix: string, spans: integer[][] }
+---@return string[] runs  -- decoded texts of the `t` elements of the paragraph
+local function runs_of(xml, para)
+  local runs = {}
+  for _, span in ipairs(para.spans) do
+    for _, text in xml:sub(span[1], span[2]):gmatch(t_pattern(para.prefix)) do
+      runs[#runs + 1] = M.decode(text)
+    end
+  end
+  return runs
 end
 
 ---Collect the paragraphs of a part, in document order.
@@ -144,17 +189,14 @@ end
 ---@return LanguageOfficePara[]
 function M.collect(xml)
   local paras = {}
-  each_paragraph(xml, function(prefix, body)
-    local runs = {}
-    for _, text in body:gmatch("<" .. prefix .. ":t(%s?[^>/]*)>([^<]*)</" .. prefix .. ":t>") do
-      runs[#runs + 1] = M.decode(text)
-    end
+  for _, found in ipairs(paragraphs(xml)) do
+    local runs = runs_of(xml, found)
     if #runs > 0 then
       local para = { runs = runs }
       build_line(para)
       paras[#paras + 1] = para
     end
-  end)
+  end
   return paras
 end
 
@@ -229,43 +271,46 @@ end
 ---@param translate fun(line: string): string|nil
 ---@return string xml, integer changed
 function M.apply(xml, translate)
-  local out, last, changed = {}, 1, 0
-  each_paragraph(xml, function(prefix, body, from, to)
-    local runs = {}
-    for _, text in body:gmatch("<" .. prefix .. ":t(%s?[^>/]*)>([^<]*)</" .. prefix .. ":t>") do
-      runs[#runs + 1] = M.decode(text)
+  local edits, changed = {}, 0
+  for _, found in ipairs(paragraphs(xml)) do
+    local para = { runs = runs_of(xml, found) }
+    if #para.runs > 0 then
+      build_line(para)
     end
-    if #runs == 0 then
-      return
-    end
-    local para = { runs = runs }
-    build_line(para)
     local translated = para.line and translate(para.line)
-    if not translated then
-      return
-    end
-    local texts = M.distribute(para, translated)
-    local k = 0
-    local new_body = body:gsub(
-      "<" .. prefix .. ":t(%s?[^>/]*)>([^<]*)</" .. prefix .. ":t>",
-      function(attrs, _)
-        k = k + 1
-        local text = texts[k]
-        -- Word drops the white space around a run unless it is told to keep it.
-        -- (DrawingML keeps it by itself and allows no such attribute on `a:t`.)
-        if prefix == "w" and (text:find("^%s") or text:find("%s$")) then
-          if not attrs:find("xml:space", 1, true) then
-            attrs = attrs .. ' xml:space="preserve"'
+    if translated then
+      local texts = M.distribute(para, translated)
+      local prefix, k = found.prefix, 0
+      for _, span in ipairs(found.spans) do
+        local new = xml:sub(span[1], span[2]):gsub(t_pattern(prefix), function(attrs, _)
+          k = k + 1
+          local text = texts[k]
+          -- Word drops the white space around a run unless it is told to keep it.
+          -- (DrawingML keeps it by itself and allows no such attribute on `a:t`.)
+          if prefix == "w" and (text:find("^%s") or text:find("%s$")) then
+            if not attrs:find("xml:space", 1, true) then
+              attrs = attrs .. ' xml:space="preserve"'
+            end
           end
+          return "<" .. prefix .. ":t" .. attrs .. ">" .. M.encode(text) .. "</" .. prefix .. ":t>"
+        end)
+        if span[2] >= span[1] then
+          edits[#edits + 1] = { from = span[1], to = span[2], new = new }
         end
-        return "<" .. prefix .. ":t" .. attrs .. ">" .. M.encode(text) .. "</" .. prefix .. ":t>"
       end
-    )
-    out[#out + 1] = xml:sub(last, from - 1)
-    out[#out + 1] = new_body
-    last = to + 1
-    changed = changed + 1
+      changed = changed + 1
+    end
+  end
+  -- The parts of a paragraph lie around those of the paragraphs inside it.
+  table.sort(edits, function(x, y)
+    return x.from < y.from
   end)
+  local out, last = {}, 1
+  for _, edit in ipairs(edits) do
+    out[#out + 1] = xml:sub(last, edit.from - 1)
+    out[#out + 1] = edit.new
+    last = edit.to + 1
+  end
   out[#out + 1] = xml:sub(last)
   return table.concat(out), changed
 end
