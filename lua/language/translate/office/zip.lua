@@ -286,13 +286,26 @@ function M.pack(dir, out, opts, cb)
   end
   local part = out .. ".part.zip"
   os.remove(part)
-  local running = require("language.util.job").run(pack_argv(tool, part), {
+  -- The tool writes under a name of our own, never one made from the user's (the same reason as in `unpack`).
+  local own = vim.fn.tempname() .. ".zip"
+  local function drop()
+    vim.uv.fs_unlink(own)
+    os.remove(part)
+  end
+  local running = require("language.util.job").run(pack_argv(tool, own), {
     cwd = dir,
     timeout_ms = opts.timeout_ms or 60000,
     on_done = function(ok, _, e)
       if not ok then
-        os.remove(part)
+        drop()
         return cb(false, "packing failed: " .. vim.trim(e))
+      end
+      -- a copy, not a rename: the temporary folder can be on another drive than the target
+      local copied, why_copy = vim.uv.fs_copyfile(own, part)
+      vim.uv.fs_unlink(own)
+      if not copied then
+        os.remove(part)
+        return cb(false, "cannot write " .. out .. ": " .. tostring(why_copy))
       end
       if opts.keep_existing and vim.uv.fs_stat(out) then
         os.remove(part)
@@ -309,7 +322,7 @@ function M.pack(dir, out, opts, cb)
   return {
     cancel = function()
       running.cancel()
-      os.remove(part)
+      drop()
     end,
   }
 end

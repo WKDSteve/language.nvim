@@ -1,5 +1,6 @@
 -- TESTS/translate_office_unpack_name_spec.lua — the archive tools never see the name of the user's file: `unzip`
--- reads `[ ] * ?` in it as a pattern ("report[1].docx" matches "report1.docx" beside it). The tool is a stand-in.
+-- reads `[ ] * ?` in it as a pattern ("report[1].docx" matches "report1.docx" beside it). Packing writes under a
+-- name of our own as well. The tool is a stand-in.
 
 return function(H)
   local zip = require("language.translate.office.zip")
@@ -56,6 +57,30 @@ return function(H)
       handle.cancel()
       H.eq(cancels, 1, tool .. ": a cancel stops the tool")
       H.eq(vim.uv.fs_stat(seen.path), nil, tool .. ": a cancel removes the copy")
+    end
+
+    -- packing: the tool writes under a name of our own too, and the result ends up under the asked name
+    local out = dir .. "/report[1]_de.docx"
+    for _, tool in ipairs({ "zip", "tar", "7z" }) do
+      local got
+      zip.pack(dir, out, { tool = tool }, function(o, e)
+        got = { o, e }
+      end)
+      local written
+      for _, arg in ipairs(argv) do
+        if arg:find("%.zip$") then
+          written = arg
+        end
+      end
+      H.ok(written, tool .. ": an archive name is handed over: " .. table.concat(argv, " "))
+      local name = vim.fs.basename(written)
+      H.falsy(name:find("[%[%]%*%?]"), tool .. ": no pattern characters in " .. name)
+      vim.fn.writefile({ "packed by " .. tool }, written)
+      done(true, "", "")
+      H.eq(got[1], true, tool .. ": packed: " .. tostring(got[2]))
+      H.contains(H.read(out), "packed by " .. tool, tool .. ": under the asked name")
+      H.eq(vim.uv.fs_stat(written), nil, tool .. ": the own file is removed")
+      H.eq(vim.uv.fs_stat(out .. ".part.zip"), nil, tool .. ": and no half archive is left")
     end
 
     argv = nil

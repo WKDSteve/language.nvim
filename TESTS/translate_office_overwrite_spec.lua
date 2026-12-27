@@ -32,7 +32,7 @@ return function(H)
   ---@diagnostic disable-next-line: duplicate-set-field
   job.run = function(argv, o)
     for _, arg in ipairs(argv) do
-      if arg:find("%.part%.zip$") then
+      if arg:find("%.zip$") then
         vim.fn.writefile({ "new" }, arg)
       end
     end
