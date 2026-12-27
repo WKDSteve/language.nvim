@@ -65,6 +65,10 @@ active (see `lua/language/spell/init.lua`). A session exists only with
 keys ([FEATURES/SPELL.md](FEATURES/SPELL.md#spellgrammar-session)). The rest are
 global, registered once in `lua/language/bindings/keymaps/init.lua`.
 
+In a tree view (the own tree of filetree.nvim), `tree = { key = { check = "<lhs>", translate = "<lhs>" } }`
+also puts "Spell check this" and "Translate this" on those keys in the tree buffer. No key is bound by
+default.
+
 ## Keys in the translate window
 
 `:Translate!` binds these on its input buffer only. Each is an action of
@@ -101,6 +105,9 @@ than a line range — rounding a word up to its line would translate the line,
 which is a different command. `:Spellcheck` declines the word by name rather
 than falling through to the buffer, which would be a wrong answer in the shape
 of a right one.
+
+The float `:Translate` shows its result in (output `popup`) is entered and closes with a buffer-local
+`q` or `<Esc>`.
 
 The same word-finding answers `:Hover show` when
 [hover.nvim](https://github.com/WKDSteve/hover.nvim) is installed — asked
