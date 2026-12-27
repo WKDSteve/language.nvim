@@ -153,3 +153,23 @@ require("language").setup({
   deps_popup = true,
 })
 ```
+
+## `translate.ai.*`: provider, model, glossary, style
+
+These four apply to the engine `ai` only (`translate.engine = "ai"`, or `ai` in
+`translate.fallback`). All default to `nil`. A value of another type, or an
+empty string or table, is ignored and counts as `nil`; `setup()` does not warn
+about it.
+
+| Option | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `provider` | `string?` | `nil` | ai.nvim provider id, sent with every request; `nil` leaves the choice to ai.nvim. A named provider outside ai.nvim's allow-list and without a bulk grant makes the engine unusable: no text is sent. |
+| `model` | `string?` | `nil` | Model sent with every request; `nil` leaves it to ai.nvim. |
+| `glossary` | `table?` | `nil` | `{ Term = "Begriff" }` gives fixed translations, a list `{ "Neovim" }` names terms to keep as they are. The entries are added, sorted, to the system prompt; entries that are not strings are skipped. |
+| `style` | `string?` | `nil` | Tone, e.g. `"formal, second person"`, added to the system prompt as a `Style:` line. |
+
+The system prompt counts against `translate.ai.max_chars`, so a long glossary
+or style leaves less room for text per request. All four are part of the cache
+key of `translate_markdown`: changing one never serves old translations. The
+engine itself is described in
+[FEATURES/TRANSLATE.md](FEATURES/TRANSLATE.md#ai-engine-ai-through-ainvim).
