@@ -269,6 +269,25 @@ language `translate.default_target` or English). Nothing is translated from
 there; a burst of transcripts is one message. `media = false` in |language-config|
 leaves it out. Without media.nvim nothing changes.
 
+                                                                *language-api*
+Lua API~
+On `require("language")`; all of them run asynchronously and return nothing.
+    spellcheck(lang?, scope?)   like |:Spellcheck|; `scope` is one of its
+                                scope words or verbs (`"path=<p>"` included)
+                                or a scope object
+    open_panel(scope?)          the review panel, |language-panel|
+    translate(lang, opts?)      like |:Translate|; `opts` = `{ nocode?,
+                                output?, scope?, files?, force? }`, `scope` a
+                                scope object such as
+                                `{ kind = "path", path = p }`
+    translate_replace(lang, opts?)
+                                like |:TranslateReplace|
+    translate_window(opts?)     |language-translate-window|; `opts` =
+                                `{ target?, source_lines? }`
+    translate_history()         picker over earlier translations
+    synonyms()                  |language-thesaurus|
+`translate_markdown()` is described at |language-translate-markdown|.
+
 ==============================================================================
 5. SCOPING                                                   *language-scoping*
 
@@ -491,6 +510,8 @@ operators (like `gu`/`gq`) — they always replace, independent of
       },
     })
 <
+`translate.keymaps.to` binds one key per language, in normal mode (operator)
+and visual mode, e.g. `to = { ES = "<leader>tes" }`.
 
 ==============================================================================
 8. THE REVIEW PANEL                                            *language-panel*
@@ -542,7 +563,8 @@ The window uses the configured engine/fallback like every other translation.
                                                           *language-thesaurus*
 Thesaurus / synonyms~
 `require("language").synonyms()` (or the opt-in `thesaurus.keymap`) looks up
-synonyms for the word under the cursor and replaces it with your pick. The
+synonyms for the word under the cursor and replaces it with your pick. A count
+before the key (`3<leader>sy`) takes the third synonym without the menu. The
 default source is the free, keyless Datamuse API (English); set
 `thesaurus.source = "custom"` with `thesaurus.custom = fun(word, cb)` for another
 source or language. >lua
