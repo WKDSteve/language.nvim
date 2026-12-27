@@ -144,8 +144,8 @@ function M.run_region(target, opts)
       local ok_set, set_err =
         pcall(api.nvim_buf_set_text, bufnr, at[1], at[2], at[3], at[4], result)
       if not ok_set then
+        -- ('modifiable' is off) it goes into the history all the same, where it can be fetched
         notify.error("Could not write translation: " .. tostring(set_err))
-        return
       end
     else
       output.apply(mode, result, {
