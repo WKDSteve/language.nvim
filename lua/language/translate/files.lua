@@ -246,6 +246,41 @@ local function deliver(mode, abs, original, result, target, agreed)
   end
 end
 
+---@internal
+---Whether every byte of `line` belongs to a UTF-8 character.
+---@param line string
+---@return boolean
+local function is_utf8(line)
+  local rest = line
+    :gsub("[\194-\223][\128-\191]", "")
+    :gsub("[\224-\239][\128-\191][\128-\191]", "")
+    :gsub("[\240-\244][\128-\191][\128-\191][\128-\191]", "")
+  return rest:find("[\128-\255]") == nil
+end
+
+---@internal
+---Why a file is not translated as `mode` asks, or nil. `lines` come from `readfile()`, which gives a NUL byte as a
+---line break inside a line: UTF-16 (and a binary file) would go to the engine as garbage. Another encoding would be
+---overwritten with what the engine made of the unknown bytes, so it is left out where the original is replaced.
+---@param lines string[]
+---@param mode string
+---@return string|nil reason
+local function not_text(lines, mode)
+  local first = (lines[1] or ""):sub(1, 2)
+  if first == "\255\254" or first == "\254\255" then
+    return "not UTF-8 text (UTF-16)"
+  end
+  for _, line in ipairs(lines) do
+    if line:find("\n", 1, true) then
+      return "not UTF-8 text (UTF-16 or a binary file)"
+    end
+    if mode == "replace" and not is_utf8(line) then
+      return "not UTF-8 text, its characters would be lost"
+    end
+  end
+  return nil
+end
+
 ---Translate the picked files sequentially, then finish. Public for testing.
 ---@param provider LanguageTranslateProvider
 ---@param picked { rel: string, abs: string }[]
@@ -306,6 +341,12 @@ function M.process(provider, picked, target, mode, on_done, agreed, asked)
     local ok, lines = pcall(fn.readfile, picked[i].abs)
     if not ok or type(lines) ~= "table" then
       notify.error(("cannot read %s, skipped"):format(picked[i].rel))
+      vim.schedule(step)
+      return
+    end
+    local reason = not_text(lines, mode)
+    if reason then
+      notify.warn(("%s is %s, skipped"):format(picked[i].rel, reason))
       vim.schedule(step)
       return
     end
