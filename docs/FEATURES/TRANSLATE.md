@@ -667,6 +667,9 @@ A file to be written that has unsaved changes in an open buffer (`replace`: the 
 `suffix`: the `name.DE.ext`) is left out, forced or not, also when the change comes while the
 translation runs, and named at the end.
 
+A UTF-16 (or binary) file is skipped with a message, and so is, with `replace`, a file in another
+encoding than UTF-8 (cp1252, Latin-1): its characters would not survive the round trip.
+
 The files offered are those with an extension of `translate.files.extensions`
 and no larger than `translate.files.max_kb` (default `512` KB); `translate.files.output`
 (`suffix`, `replace` or `buffers`) is the default for `--files=<mode>`.
