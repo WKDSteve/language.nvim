@@ -124,10 +124,11 @@ function M.scan_async(scope, cfg, cb)
   local from, below = { fn.getcwd() }, nil ---@type string[], string|nil
   if scope.kind == "path" and scope.path and fn.isdirectory(scope.path) == 0 then
     argv[3] = scope.path
-    from[2] = vim.fs.dirname(vim.fs.normalize(fn.fnamemodify(scope.path, ":p")))
+    from[2] =
+      vim.fs.dirname(vim.fs.normalize(fn.fnamemodify(scope.path, ":p"), { expand_env = false }))
   else
     base = scope.kind == "path" and scope.path or fn.getcwd()
-    below = vim.fs.normalize(fn.fnamemodify(base, ":p"))
+    below = vim.fs.normalize(fn.fnamemodify(base, ":p"), { expand_env = false })
     from = { below }
   end
 

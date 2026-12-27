@@ -292,12 +292,20 @@ local function text_is_clear(text, dir, seen)
   return true
 end
 
+---`vim.fs.normalize` without its expansion: these are names read from the disk, and a folder called `$HOME` is that
+---folder, not the home folder.
+---@param path string
+---@return string
+local function normalize(path)
+  return (vim.fs.normalize(path, { expand_env = false }))
+end
+
 ---Why the configuration file `path` must not be handed to cspell, or nil.
 ---@param path string
 ---@param seen table<string, true>
 ---@return string|nil
 function inspect(path, seen)
-  path = vim.fs.normalize(path)
+  path = normalize(path)
   if CODE[ext(path)] then
     return RUNS
   end
@@ -459,7 +467,7 @@ function M.check(from, below, cb)
       for _, dir in ipairs(from) do
         -- cspell sees the real path of the folder it is started in.
         for _, at in ipairs({ dir, uv.fs_realpath(dir) }) do
-          local path, why = look_up(vim.fs.normalize(at), seen, been)
+          local path, why = look_up(normalize(at), seen, been)
           if path then
             return path, why
           end
