@@ -246,12 +246,29 @@ function M.unpack(file, dir, opts, cb)
   if not tool then
     return cb(false, "no tool to unpack a ZIP archive (install unzip, bsdtar or 7z)")
   end
-  return require("language.util.job").run(unpack_argv(tool, file, dir), {
+  -- The tool gets a copy under a name of our own, never the user's: `unzip` reads `[ ] * ?` in an archive name as a
+  -- pattern ("report[1].docx" matches "report1.docx" beside it), `7z` reads a leading `@` as a list file.
+  local copy = vim.fn.tempname() .. ".zip"
+  local copied, why = vim.uv.fs_copyfile(file, copy)
+  if not copied then
+    return cb(false, "cannot read " .. file .. ": " .. tostring(why))
+  end
+  local function drop()
+    vim.uv.fs_unlink(copy)
+  end
+  local running = require("language.util.job").run(unpack_argv(tool, copy, dir), {
     timeout_ms = opts.timeout_ms or 60000,
     on_done = function(ok, _, e)
+      drop()
       cb(ok, ok and nil or ("unpacking failed: " .. vim.trim(e)))
     end,
   })
+  return {
+    cancel = function()
+      running.cancel()
+      drop()
+    end,
+  }
 end
 
 ---Pack the content of `dir` into the new archive `out`. The archive is written beside it first and moved into place
