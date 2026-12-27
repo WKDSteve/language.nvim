@@ -196,7 +196,9 @@ holds).
     translation is skipped rather than overwritten, and the final summary
     counts files actually written, not files picked. A file to be
     written (`suffix`: the sibling) with unsaved changes in an open buffer
-    is left out as well, also with [!]/`force`, and named at the end. If the directory walk
+    is left out as well, also with [!]/`force`, and named at the end. A UTF-16
+    or binary file is skipped with a message, and so is, with `replace`, a file
+    in another encoding than UTF-8 (cp1252, Latin-1). If the directory walk
     that gathers translatable files fails partway (permissions, a vanishing
     entry, …), the file list may be incomplete rather than "this directory
     has nothing to translate" going unremarked; a notify warning names the

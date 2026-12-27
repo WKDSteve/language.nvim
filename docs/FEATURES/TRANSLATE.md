@@ -646,6 +646,10 @@ newest-first ring,
 with optional JSON persistence across restarts. Recall via the window's
 `<C-h>` picker or `require("language").translate_history()`.
 
+With `translate.history.persist`, a damaged history file is backed up beside it
+(`.corrupt`, `.corrupt.2`, …) before it is written again. A file that cannot be
+read or backed up stays as it is, and a warning says so.
+
 - **Module:** `translate/history.lua`
 
 ## Multi-file translation
