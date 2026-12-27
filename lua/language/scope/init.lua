@@ -120,6 +120,14 @@ local function visible_range()
   return vim.fn.line("w0"), vim.fn.line("w$")
 end
 
+---Whether `path` names a file as it is typed: with `$` or `%` in it and there on disk. Expanding such a name would
+---lead to another file, or to none.
+---@param path string
+---@return boolean
+function M.is_literal(path)
+  return path:find("[$%%]") ~= nil and vim.uv.fs_stat(path) ~= nil
+end
+
 ---Parse tokens into a scope object plus the leftover (non-scope) tokens.
 ---@param tokens string[]                       raw whitespace-split arguments
 ---@param ctx { bufnr?: integer, line1?: integer, line2?: integer, has_range?: boolean, default_kind?: LanguageSpellScopeKind }|nil  `default_kind`: the scope without a scope word and a range (default "buffer")
@@ -141,8 +149,9 @@ function M.parse(tokens, ctx)
       -- `vim.fn.expand()` is Vim filename expansion: a backtick span runs as
       -- a shell command substitution, and `%`/`#`/`<cfile>`/`<cword>` are
       -- specials -- none of that is wanted on a `path=` token typed on a
-      -- command line. Only `~` and env vars are; `expand_path` does just that.
-      scope = { kind = "path", path = expand_path(path) }
+      -- command line. Only `~` and env vars are; `expand_path` does just that,
+      -- and only for a name that is not already a file.
+      scope = { kind = "path", path = M.is_literal(path) and path or expand_path(path) }
     elseif SCOPE_WORDS[tok] then
       if tok == "visible" then
         local s, e = visible_range()
