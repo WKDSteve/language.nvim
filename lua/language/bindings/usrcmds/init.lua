@@ -317,7 +317,8 @@ function M.setup()
         },
         desc = "Translate an Office file",
         run = function(ctx)
-          local file = vim.fs.normalize(ctx.args.file)
+          local literal = require("language.scope").is_literal(ctx.args.file)
+          local file = vim.fs.normalize(ctx.args.file, { expand_env = not literal })
           local text = "translating " .. vim.fn.fnamemodify(file, ":t")
           local prog ---@type table|nil  nothing runs before a question is answered
           local ended = false
