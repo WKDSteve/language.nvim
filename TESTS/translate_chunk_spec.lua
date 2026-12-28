@@ -1133,7 +1133,7 @@ return function(H)
     H.ok(#url < 200, "the text is not part of the URL")
   end
   for _, body in ipairs(stdins) do
-    H.ok(#vim.uri_decode(body) - 2 <= 15000, "every request body stays within the google budget")
+    H.ok(#require("lib.nvim.uri").decode(body) - 2 <= 15000, "every request body stays within the google budget")
   end
   H.eq(gdone, 1, "cb exactly once")
   H.ok(gok, "success")
@@ -1145,7 +1145,7 @@ return function(H)
   local echo_runs = {}
   package.loaded["language.translate.providers.http"] = {
     post = function(_, request, on_done)
-      local text = vim.uri_decode((request.body:gsub("^q=", "")))
+      local text = require("lib.nvim.uri").decode((request.body:gsub("^q=", "")))
       echo_runs[#echo_runs + 1] = { text = text }
       on_done(true, { status = 200, body = vim.json.encode({ { { text:upper() } } }) })
       return { cancel = function() end }
