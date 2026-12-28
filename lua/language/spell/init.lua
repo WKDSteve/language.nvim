@@ -12,6 +12,7 @@ require("language.@types")
 require("language.spell.@types")
 
 local api = vim.api
+local bufopt = require("language.util.bufopt")
 
 local notify = require("lib.nvim.notify").create("[language.spell]")
 local native = require("language.spell.providers.native")
@@ -103,7 +104,7 @@ end
 ---@param lang string
 ---@return string prev
 local function apply_lang(bufnr, lang)
-  local prev = vim.bo[bufnr].spelllang
+  local prev = bufopt.get(bufnr, "spelllang")
   if type(prev) ~= "string" or prev == "" then
     prev = "en"
   end
@@ -454,7 +455,7 @@ function M.run(lang, scope)
 
   local win = buf_win(bufnr)
   local spell_was_on = get_spell(win)
-  local prev_spelllang = lang and apply_lang(bufnr, lang) or vim.bo[bufnr].spelllang
+  local prev_spelllang = lang and apply_lang(bufnr, lang) or bufopt.get(bufnr, "spelllang")
   if not spell_was_on then
     set_spell(win, true)
   end
@@ -473,7 +474,7 @@ function M.run(lang, scope)
   sessions[bufnr] = {
     spell_was_on = spell_was_on,
     prev_spelllang = prev_spelllang,
-    lang = lang or vim.bo[bufnr].spelllang,
+    lang = lang or bufopt.get(bufnr, "spelllang"),
     win = win,
   }
   if scope.kind == "selection" and scope.range then

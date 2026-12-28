@@ -60,7 +60,7 @@ return function(H)
     H.eq(diag_count(), 0, "a second run() on the same buffer closes the session")
 
     -- run() with a language temporarily changes 'spelllang' for the session ---
-    local prev_spelllang = vim.bo[buf].spelllang
+    local prev_spelllang = require("language.util.bufopt").get(buf, "spelllang")
     -- Hermetic German dictionary: a tiny one is compiled with :mkspell into a
     -- fixture 'runtimepath' entry, so the spec needs neither a file installed in
     -- the real stdpath('data') nor the runtime's download prompt (network). Without
@@ -83,7 +83,7 @@ return function(H)
     local global_spell = vim.api.nvim_get_option_value("spell", { scope = "global" })
     local global_spelllang = vim.api.nvim_get_option_value("spelllang", { scope = "global" })
     spell.run("de", { kind = "buffer", bufnr = buf })
-    H.eq(vim.bo[buf].spelllang, "de", "the session applies the requested language")
+    H.eq(require("language.util.bufopt").get(buf, "spelllang"), "de", "the session applies the requested language")
     H.ok(
       vim.api.nvim_get_current_win() ~= buf_win,
       "precondition: list.open() left the quickfix window current"
@@ -93,7 +93,7 @@ return function(H)
     -- clear() restores on the checked buffer and its window, even though the
     -- quickfix window is current: options must not be set or restored there.
     spell.clear()
-    H.eq(vim.bo[buf].spelllang, prev_spelllang, "clear() restores the buffer's previous language")
+    H.eq(require("language.util.bufopt").get(buf, "spelllang"), prev_spelllang, "clear() restores the buffer's previous language")
     H.eq(vim.wo[buf_win].spell, false, "and the window's previous 'spell'")
     H.eq(
       vim.api.nvim_get_option_value("spell", { scope = "global" }),

@@ -57,7 +57,7 @@ return function(H)
     -- a path scope without a path, through the real module -----------------------
     package.loaded["language.spell"] = nil
     local spell = require("language.spell")
-    local spelllang = vim.bo[buf].spelllang
+    local spelllang = require("language.util.bufopt").get(buf, "spelllang")
     for _, case in ipairs({
       { "path", "Spellcheck" },
       { "buffer", "Spellcheck path" },
@@ -67,7 +67,7 @@ return function(H)
       said = {}
       vim.cmd(case[2])
       H.contains(table.concat(said, "\n"), "path=<p>", case[2] .. " says what is missing")
-      H.eq(vim.bo[buf].spelllang, spelllang, case[2] .. " leaves 'spelllang' alone")
+      H.eq(require("language.util.bufopt").get(buf, "spelllang"), spelllang, case[2] .. " leaves 'spelllang' alone")
     end
 
     -- the panel key / a Lua call without a scope ----------------------------------

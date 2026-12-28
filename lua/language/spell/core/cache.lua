@@ -38,12 +38,12 @@ local function signature(bufnr, cfg)
   local ws = cfg.word_split or {}
   local regions = cfg.regions or {}
   local ok, spelllang = pcall(function()
-    return vim.bo[bufnr].spelllang
+    return require("language.util.bufopt").get(bufnr, "spelllang")
   end)
   -- The word lists themselves: `zg` changes a file, not the buffer.
   local files = {}
   local ok_file, spellfile = pcall(function()
-    return vim.bo[bufnr].spellfile
+    return require("language.util.bufopt").get(bufnr, "spellfile")
   end)
   for file in (ok_file and spellfile or ""):gmatch("[^,]+") do
     local stat = vim.uv.fs_stat(file)
