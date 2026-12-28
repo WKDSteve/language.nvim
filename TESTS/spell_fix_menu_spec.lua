@@ -27,7 +27,12 @@ return function(H)
       api.nvim_win_set_cursor(win, { 1, 3 })
       local second = vim.fn.spellsuggest("recieve", 2)[2]
 
+      -- Neovim 0.13 asks through `vim.ui.select`, 0.11 and 0.12 read the number that is typed.
+      local select = vim.ui.select
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.ui.select = function(items, _, on_choice) on_choice(items[2], 2) end
       api.nvim_feedkeys(vim.keycode("<F5>2<CR>"), "xt", false)
+      vim.ui.select = select
       H.eq(
         api.nvim_buf_get_lines(buf, 0, -1, false)[1],
         "We " .. second .. " a leter.",
