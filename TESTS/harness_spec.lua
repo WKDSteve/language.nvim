@@ -51,6 +51,7 @@ return function(H)
   H.eq(probe_map() and probe_map().callback, original_map, "a removed map is set again")
   cmd = vim.api.nvim_get_commands({})[CMD]
   H.eq(cmd and (cmd.callback or cmd.definition), body, "a removed command is created again")
+  ---@diagnostic disable-next-line: undefined-field -- `desc` of a Lua command exists from Neovim 0.13
   H.eq(cmd and (cmd.desc or cmd.definition), definition, "with its desc")
 
   -- H.tracked: a failing body is still restored, and its error survives ----
