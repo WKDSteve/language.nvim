@@ -30,7 +30,9 @@ return function(H)
       -- Neovim 0.13 asks through `vim.ui.select`, 0.11 and 0.12 read the number that is typed.
       local select = vim.ui.select
       ---@diagnostic disable-next-line: duplicate-set-field
-      vim.ui.select = function(items, _, on_choice) on_choice(items[2], 2) end
+      vim.ui.select = function(items, _, on_choice)
+        on_choice(items[2], 2)
+      end
       api.nvim_feedkeys(vim.keycode("<F5>2<CR>"), "xt", false)
       vim.ui.select = select
       H.eq(

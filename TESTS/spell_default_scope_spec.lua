@@ -67,7 +67,11 @@ return function(H)
       said = {}
       vim.cmd(case[2])
       H.contains(table.concat(said, "\n"), "path=<p>", case[2] .. " says what is missing")
-      H.eq(require("language.util.bufopt").get(buf, "spelllang"), spelllang, case[2] .. " leaves 'spelllang' alone")
+      H.eq(
+        require("language.util.bufopt").get(buf, "spelllang"),
+        spelllang,
+        case[2] .. " leaves 'spelllang' alone"
+      )
     end
 
     -- the panel key / a Lua call without a scope ----------------------------------

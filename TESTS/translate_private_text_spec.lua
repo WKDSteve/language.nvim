@@ -106,7 +106,11 @@ return function(H)
       local sent = read("stdin")
       if engine == "google" then
         H.eq(sent:sub(1, 2), "q=", "google: a form body is stdin")
-        H.eq(require("lib.nvim.uri").decode(sent:sub(3)), table.concat(TEXT, "\n"), "google: byte for byte")
+        H.eq(
+          require("lib.nvim.uri").decode(sent:sub(3)),
+          table.concat(TEXT, "\n"),
+          "google: byte for byte"
+        )
       else
         local header, body = sent:match('^header = "(.-)"\ndata%-raw = "(.*)"\n$')
         H.eq(header, "Authorization: DeepL-Auth-Key " .. KEY, "deepl: the key is stdin")

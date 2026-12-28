@@ -1133,7 +1133,10 @@ return function(H)
     H.ok(#url < 200, "the text is not part of the URL")
   end
   for _, body in ipairs(stdins) do
-    H.ok(#require("lib.nvim.uri").decode(body) - 2 <= 15000, "every request body stays within the google budget")
+    H.ok(
+      #require("lib.nvim.uri").decode(body) - 2 <= 15000,
+      "every request body stays within the google budget"
+    )
   end
   H.eq(gdone, 1, "cb exactly once")
   H.ok(gok, "success")

@@ -83,7 +83,11 @@ return function(H)
     local global_spell = vim.api.nvim_get_option_value("spell", { scope = "global" })
     local global_spelllang = vim.api.nvim_get_option_value("spelllang", { scope = "global" })
     spell.run("de", { kind = "buffer", bufnr = buf })
-    H.eq(require("language.util.bufopt").get(buf, "spelllang"), "de", "the session applies the requested language")
+    H.eq(
+      require("language.util.bufopt").get(buf, "spelllang"),
+      "de",
+      "the session applies the requested language"
+    )
     H.ok(
       vim.api.nvim_get_current_win() ~= buf_win,
       "precondition: list.open() left the quickfix window current"
@@ -93,7 +97,11 @@ return function(H)
     -- clear() restores on the checked buffer and its window, even though the
     -- quickfix window is current: options must not be set or restored there.
     spell.clear()
-    H.eq(require("language.util.bufopt").get(buf, "spelllang"), prev_spelllang, "clear() restores the buffer's previous language")
+    H.eq(
+      require("language.util.bufopt").get(buf, "spelllang"),
+      prev_spelllang,
+      "clear() restores the buffer's previous language"
+    )
     H.eq(vim.wo[buf_win].spell, false, "and the window's previous 'spell'")
     H.eq(
       vim.api.nvim_get_option_value("spell", { scope = "global" }),
