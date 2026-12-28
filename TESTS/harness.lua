@@ -170,7 +170,8 @@ local function create_command(name, c)
   local command = c.definition
   if c.callback then
     command = c.callback
-    opts.desc = c.definition
+    -- Neovim 0.13 reports the text of a Lua command in `desc`, and an empty `definition`.
+    opts.desc = c.desc or c.definition
   end
   pcall(vim.api.nvim_create_user_command, name, command, opts)
 end
