@@ -3,7 +3,7 @@
 ```vim
 :Spellcheck                 " check the current buffer in the review panel
 :Spellcheck en cwd          " all text files under cwd (recursive, CLI preferred, otherwise native tree walking)
-:Spellcheck de path=~/notes " file or folder
+:Spellcheck de path=~/notes " file or folder; a blank in a name is written `\ `
 :Spellcheck clear           " end session, remove diagnostics
 :Spellcheck refresh         " rescan
 

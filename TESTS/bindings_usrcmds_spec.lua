@@ -55,6 +55,28 @@ return function(H)
     H.eq(spell_calls[2].lang, "de", "the language token is passed through")
     H.eq(spell_calls[2].scope.kind, "buffer", "and the scope word is parsed")
 
+    -- A blank in a path is escaped; a word nothing takes is refused, not dropped.
+    local said = {}
+    local real_notify = vim.notify
+    vim.notify = function(msg)
+      said[#said + 1] = msg
+    end
+    local ran, why = pcall(function()
+      vim.cmd([[Spellcheck de path=My\ Docs]])
+      H.eq(#spell_calls, 3, "an escaped blank: the review runs")
+      H.eq(vim.fs.basename(spell_calls[3].scope.path), "My Docs", "...on the whole name")
+      vim.cmd([[Spellcheck de path=My Docs]])
+      H.eq(#spell_calls, 3, "a blank as it is: nothing runs on the folder `My`")
+      H.contains(table.concat(said, "\n"), "unrecognized argument: Docs", "the word is named")
+      H.contains(table.concat(said, "\n"), "written `\\ `", "...and how a blank is written")
+      vim.cmd([[Translate FR path=My\ Docs --files=suffix]])
+      H.eq(#translate_calls, 0, "the same name in :Translate is the path that is not there")
+      H.contains(said[#said], "My Docs", "...as a whole")
+    end)
+    vim.notify = real_notify
+    assert(ran, why)
+    spell_calls[3] = nil
+
     vim.cmd("Spellcheck clear")
     H.eq(spell_calls[3].fn, "clear", "'clear' is a session-control verb, not a scope/lang")
 

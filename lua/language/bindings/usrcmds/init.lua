@@ -113,12 +113,35 @@ composer.register_type("TRANSLATE_SCOPE", {
 })
 
 ---@internal
+---The words of a command line. `\ ` is a blank inside a word, as in Neovim's own commands; every other backslash is
+---text (a Windows path).
+---@param args string|nil
+---@return string[]
+local function words(args)
+  local out = vim.split((args or ""):gsub("\\ ", "\0"), "%s+", { trimempty = true })
+  for i, word in ipairs(out) do
+    out[i] = word:gsub("%z", " ")
+  end
+  return out
+end
+
+---@internal
+---Says that nothing takes `word`. After a path it is most likely the rest of a name with a blank.
+---@param word string
+---@param scope LanguageScope
+---@return nil
+local function refuse(word, scope)
+  local hint = scope.kind == "path" and " (a blank in a path is written `\\ `)" or ""
+  notify.error(("unrecognized argument: %s%s"):format(word, hint))
+end
+
+---@internal
 ---:Spellcheck [lang] [buffer|visible|cwd|path=<p>|clear|refresh]
 ---@param o table  composer's ctx.raw (same shape as the original nvim callback opts)
 ---@return nil
 local function spellcheck_handler(o)
   local spell = require("language.spell")
-  local tokens = vim.split(o.args or "", "%s+", { trimempty = true })
+  local tokens = words(o.args)
 
   -- Session control verbs take precedence.
   for _, t in ipairs(tokens) do
@@ -139,6 +162,9 @@ local function spellcheck_handler(o)
     has_range = o.range and o.range > 0,
     default_kind = require("language.config").get().spell.default_scope,
   })
+  if rest[2] then
+    return refuse(rest[2], scope)
+  end
   spell.run(rest[1], scope)
 end
 
@@ -151,7 +177,7 @@ end
 ---@param force_files_mode string|nil
 ---@return nil
 local function dispatch_translate(o, force_output, force_files_mode)
-  local tokens = vim.split(o.args or "", "%s+", { trimempty = true })
+  local tokens = words(o.args)
 
   local nocode = false
   local force = force_output ~= nil and o.bang or false
@@ -194,8 +220,7 @@ local function dispatch_translate(o, force_output, force_files_mode)
   -- "selction" for "selection") -- surfacing it as an error keeps a typo
   -- from silently falling through to the default (whole-buffer) scope.
   if rest[2] then
-    notify.error(("unrecognized argument: %s"):format(rest[2]))
-    return
+    return refuse(rest[2], scope)
   end
 
   -- cwd, path=<directory> → multi-file translation (pick files); path=<file>
@@ -306,6 +331,7 @@ function M.setup()
   -- A PowerPoint / Word file into a translated copy next to it (the original is never written).
   composer.verb("TranslateOffice", {
     quotes = true, -- a file name with blanks: :TranslateOffice "my deck.pptx" de
+    strict = true, -- without the quotes the second word would be the language
     desc = "Translate a .pptx / .docx into a copy name.<lang>.ext next to it  <file> <lang>  (! = replace a copy unasked)",
     bang = true,
     routes = {
