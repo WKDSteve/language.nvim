@@ -222,7 +222,15 @@ end
 ---@return nil
 local function diag_jump(count)
   local ok = pcall(function()
-    vim.diagnostic.jump({ count = count, float = false, namespace = list.ns })
+    -- `float` is deprecated since 0.12, where `on_jump` takes its place: an empty one keeps the
+    -- user's own from `vim.diagnostic.config({ jump = ... })` from running, as `float = false` does
+    -- on 0.11.
+    vim.diagnostic.jump({
+      count = count,
+      float = false,
+      on_jump = function() end,
+      namespace = list.ns,
+    })
   end)
   if not ok then
     -- Older API fallback: no built-in magnitude support, so step one
