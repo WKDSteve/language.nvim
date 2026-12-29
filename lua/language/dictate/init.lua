@@ -93,6 +93,8 @@ local function show(d, text)
   end
   if d.progress then
     d.progress:update({ text = text })
+  else
+    notify().info(text) -- a microphone is never open without a word
   end
   vim.cmd.redrawstatus({ bang = true, mods = { emsg_silent = true } })
 end

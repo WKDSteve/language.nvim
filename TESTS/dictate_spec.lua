@@ -242,6 +242,15 @@ return function(H)
       H.eq(starts, before, "... nothing was recorded")
       package.loaded["media"].transcribe_available = nil
 
+      -- the microphone is never open without a word, also when there is no progress display
+      setup()
+      local progress = package.loaded["lib.nvim.progress"]
+      package.loaded["lib.nvim.progress"] = {}
+      local shown = pcall(dictate.toggle)
+      package.loaded["lib.nvim.progress"] = progress
+      H.ok(shown and heard("recording ("), "without a progress display a message says it")
+      dictate.cancel()
+
       -- a recording that a crash left behind
       setup()
       local old, young = dir .. "/language/dictate/1-1.wav", dir .. "/language/dictate/1-2.wav"
