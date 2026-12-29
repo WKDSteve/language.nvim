@@ -79,6 +79,7 @@ require("language").setup({
     nocode_default = false,
     default_target = nil,        -- fixed target language for motion/visual maps and `:Translate!`; nil = ask
                                  -- (the hover falls back to "EN" instead: it has nowhere to ask from)
+    border = "rounded",          -- of the `:Translate!` windows ("single", "none", ...); "" follows 'winborder'
     timeout_ms = 8000,           -- per request: a large input is split into several, each gets this budget
     max_chars = 0,               -- lower the per-request block budget in bytes (DeepL: bytes + 8 per line; 0 = provider default)
     max_blocks = 50,             -- most requests one call may need; more is refused before the first (0 = no limit)

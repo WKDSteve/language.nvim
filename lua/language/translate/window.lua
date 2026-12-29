@@ -280,28 +280,34 @@ local function launch(target, source_lines)
     api.nvim_buf_set_lines(state.input_buf, 0, -1, false, source_lines)
   end
 
-  state.output_win = api.nvim_open_win(state.output_buf, false, {
+  local open = require("language.translate.frame").open
+  local border = require("language.config").get().translate.border
+  local warned = false
+  -- once for the two windows
+  local function warn(message)
+    if not warned then
+      warned = true
+      require("lib.nvim.notify").create("[language]").warn("translate." .. message)
+    end
+  end
+  state.output_win = open(state.output_buf, false, {
     relative = "editor",
     width = width,
     height = height,
     col = col,
     row = row + height + 2,
     style = "minimal",
-    border = "rounded",
-    title = " translation ",
     zindex = 50,
-  })
-  state.input_win = api.nvim_open_win(state.input_buf, true, {
+  }, border, " translation ", warn)
+  state.input_win = open(state.input_buf, true, {
     relative = "editor",
     width = width,
     height = height,
     col = col,
     row = row,
     style = "minimal",
-    border = "rounded",
-    title = " Translate → " .. target .. " ",
     zindex = 51,
-  })
+  }, border, " Translate → " .. target .. " ", warn)
 
   bind_keys(state.input_buf)
 

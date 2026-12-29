@@ -635,6 +635,8 @@ range/selection when given one (`:'<,'>Translate! DE`).
 
 These are the default keys; `translate.keymaps.window` moves or switches off
 each one (see [BINDINGS](../BINDINGS.md#keys-in-the-translate-window)).
+`translate.border` sets the border of the two windows (default `"rounded"`;
+`""` follows `'winborder'`, and without a border they have no title).
 
 - **Module:** `translate/window.lua`
 - **Usercmds:** `:Translate!` — [user commands](../BINDINGS.md#user-commands)

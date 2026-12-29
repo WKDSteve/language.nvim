@@ -235,6 +235,7 @@
 ---@field default_langs?  string[]
 ---@field default_target? string|nil              -- fixed target for motion/visual maps; nil = prompt
 ---@field nocode_default? boolean
+---@field border?         string|string[]         -- border of the `:Translate!` windows; "" follows 'winborder'
 ---@field timeout_ms?     integer
 ---@field max_chars?      integer                 -- lowers the per-request block budget (bytes, DeepL: bytes + 8 per line); 0 = provider default
 ---@field max_blocks?     integer                 -- most requests one call may need (an input that needs more is refused up front); 0 = no limit

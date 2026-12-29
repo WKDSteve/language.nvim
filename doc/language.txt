@@ -560,6 +560,9 @@ default) or `false`; `window = false` binds none. `keymaps = false` does not
 touch them. setup() reports two actions on one key. Example: >lua
     translate = { keymaps = { window = { close = "q", history = false } } }
 <
+`translate.border` is the border of the two windows: a border name of
+|nvim_open_win()| (default "rounded"), or "" to follow 'winborder'. Without a
+border they have no title.
 The window uses the configured engine/fallback like every other translation.
 
                                                           *language-thesaurus*

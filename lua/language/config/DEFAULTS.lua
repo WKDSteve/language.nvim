@@ -86,6 +86,7 @@ local defaults = {
     default_langs = { "EN", "DE", "FR", "ZH", "JA" },
     default_target = nil, -- fixed target for motion/visual maps; nil = prompt
     nocode_default = false,
+    border = "rounded", -- border of the `:Translate!` windows: a name `nvim_open_win` knows, "" follows 'winborder'
     timeout_ms = 8000, -- network timeout per request; a large input is split into several, each gets this budget
     max_chars = 0, -- lower the per-request block budget in bytes (DeepL: bytes + 8 per line; 0 = provider default); larger inputs are split on line boundaries
     max_blocks = 50, -- most requests one call may need; an input that needs more is refused before the first request (0 = no limit)
