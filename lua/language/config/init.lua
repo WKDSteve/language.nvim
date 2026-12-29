@@ -56,6 +56,30 @@ local cfg = require("lib.lua.config").new(defaults, {
         return ms == nil or (type(ms) == "number" and ms > 0 and ms % 1 == 0)
       end, "a whole number of milliseconds above 0")
     end
+    -- `dictate`: a wrong value would only show once somebody has spoken.
+    local dictate = opts.dictate
+    if dictate ~= nil then
+      vim.validate("opts.dictate", dictate, "table")
+      vim.validate("opts.dictate.input", dictate.input, function(input)
+        if input == nil then
+          return true
+        end
+        if type(input) ~= "table" or not vim.islist(input) then
+          return false
+        end
+        for _, one in ipairs(input) do
+          if type(one) ~= "string" then
+            return false
+          end
+        end
+        return true
+      end, "a list of ffmpeg arguments")
+      vim.validate("opts.dictate.max_seconds", dictate.max_seconds, function(seconds)
+        return seconds == nil or (type(seconds) == "number" and seconds > 0)
+      end, "a number of seconds above 0")
+      vim.validate("opts.dictate.ai", dictate.ai, "table", true)
+      vim.validate("opts.dictate.keymaps", dictate.keymaps, "table", true)
+    end
     -- The keys of the translate window: a table per action, or a switch for all of them.
     local window_keys = vim.tbl_get(opts, "translate", "keymaps", "window")
     if window_keys ~= nil then

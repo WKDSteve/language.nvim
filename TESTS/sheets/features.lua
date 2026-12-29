@@ -55,6 +55,15 @@ return {
     docs = "docs/configuration.md",
     perf = "skip:the program is the user's own; its start is the language.util.job line of language.translate",
   },
+  -- No feature sheet: it would need a microphone. TESTS/dictate_spec.lua checks the way to the buffer,
+  -- TESTS/dictate_recorder_spec.lua the ffmpeg run on a tone.
+  {
+    id = "language.dictate",
+    title = ":Dictate records the microphone with ffmpeg and inserts what media.nvim makes of it",
+    surface = { "command:Dictate", "config:dictate", "api:language.dictate" },
+    docs = "docs/FEATURES/DICTATE.md",
+    perf = "manual:needs a microphone and a speech engine; its start is the ffmpeg line of language.dictate.recorder",
+  },
   {
     id = "language.spell-fix-keys",
     title = "The keys of a spell session (list view) that correct the word under the cursor",

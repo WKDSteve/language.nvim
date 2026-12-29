@@ -31,6 +31,22 @@
         "scoop": "nodejs",
         "choco": "nodejs"
       }
+    },
+    {
+      "bin": "ffmpeg",
+      "required": false,
+      "why": "Records the microphone for `:Dictate`. Only useful with `dictate.input` set and media.nvim installed.",
+      "pkg": {
+        "apt": "ffmpeg",
+        "dnf": "ffmpeg-free",
+        "pacman": "ffmpeg",
+        "zypper": "ffmpeg",
+        "apk": "ffmpeg",
+        "brew": "ffmpeg",
+        "winget": "Gyan.FFmpeg",
+        "scoop": "ffmpeg",
+        "choco": "ffmpeg"
+      }
     }
   ]
 }

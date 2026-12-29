@@ -4,7 +4,7 @@
 :checkhealth language
 ```
 
-Eleven sections. Each optional tool is reported `info` when absent, not
+Twelve sections. Each optional tool is reported `info` when absent, not
 `warn` — a missing optional spell/grammar backend just means fewer engines
 to choose from, never a broken install.
 
@@ -16,6 +16,7 @@ to choose from, never a broken install.
 | Spell providers (optional external tools) | `typos`, `cspell`, `codespell` — each independently `info` if missing; separately, `node` for the persistent `cspell` sidecar (`spell.providers.buffer = "cspell_server"`) |
 | Grammar providers (optional LSP) | Whether a `harper_ls` or `ltex` client is running |
 | Translate engines | `curl` (needed by the default `google` and the `deepl` engine — `error` if missing), a configured DeepL API key, `trans` (translate-shell, the optional `shell` engine), the `ai` engine (ai.nvim loadable, provider/model, policy allow-list and bulk grants; `error` when it is the configured engine but unusable), and where the `translate_markdown` unit cache lives and how big it is (`info`) |
+| Dictation | `dictate.input` set (`info` when not, with the command that lists the devices), `ffmpeg`, media.nvim and a speech engine; whether ai.nvim is there. Nothing is recorded |
 | Configuration | Dumps `spell.default_scope`, `spell.live` / `live_scope`, `spell.filetypes`, `translate.engine`; names removed options that are still set (`spell.ui.preview`, `spell.ui.group_by`, `spell.providers.order`, `translate.default_input`; they have no effect); separately checks `'spelllang'` is actually set (`warn` if empty — nothing here sets it for you) |
 | which-key (optional) | Whether group labels get registered; keymap `desc` fields work either way |
 | trouble.nvim (optional) | With `spell.ui.view = "select"`, whether the `:Spellcheck` list opens in trouble.nvim; without it, quickfix. The default review panel does not use it |

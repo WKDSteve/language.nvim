@@ -27,6 +27,7 @@ language.nvim bundles three text-language tools behind a small set of commands:
     :Spellcheck        spelling + grammar review, worked through in one place
     :Translate         translate a range/selection, shown in a popup (default)
     :TranslateReplace   translate a range/selection and replace it in place
+    :Dictate            speak into the buffer (needs a microphone in setup())
     :TranslateOffice    translate a .pptx / .docx into a copy next to it
 
 It is built on lib.nvim as a hard dependency; the UI (translation popup,
@@ -584,6 +585,30 @@ written over unrelated text. A lookup failure (the request fails, or
 `thesaurus.custom` throws) is reported via notify rather than read as "no
 synonyms for this word" -- the same distinction the CLI spell providers make
 between a genuinely clean result and a broken one.
+
+                                                            *language-dictate*
+Dictation~
+                                                                    *:Dictate*
+`:Dictate` records, `:Dictate` again ends the recording and inserts what was
+said where the cursor was at the start. `:Dictate!` gives up. ffmpeg records, a
+local speech engine of media.nvim writes it down; the recording is deleted in
+every outcome. Nothing is recorded until `dictate.input` names a microphone:
+>lua
+    require("language").setup({
+      dictate = {
+        -- the names: ffmpeg -list_devices true -f dshow -i dummy
+        input = { "-f", "dshow", "-i", "audio=Microphone (USB Audio)" },
+        lang = "de",
+        keymaps = { toggle = "<leader>di", cancel = "<leader>dx" },
+      },
+    })
+<
+`:Dictate ai` (or `dictate.ai.enable = true`) sends the text, not the sound,
+through ai.nvim, which fixes punctuation and leaves out filler words;
+`:Dictate plain` inserts it as it was said. A recording ends by itself after
+`dictate.max_seconds` (300). `require("language").dictate_status()` is
+"REC 0:12", "transcribing", "improving" or "" for a statusline.
+
 Live scanning~
 Set `spell.live = true` for always-on inline diagnostics that update as you
 edit (debounced by `scan_debounce_ms`). It is decoupled from the panel and runs

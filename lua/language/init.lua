@@ -3,6 +3,7 @@
 ---@description
 --- Two independent domains behind two top-level commands:
 ---   :Spellcheck [lang] [buffer|visible|cwd|path=<p>|clear|refresh]
+---   :Dictate[!] [plain|ai]
 ---   :Translate  <lang> [--nocode] [--output=<mode>] [selection|buffer|path=<p>]
 ---
 --- Both share a common scope model (see `language/@types`) and are built on
@@ -161,6 +162,25 @@ end
 ---@return nil
 function M.synonyms()
   require("language.thesaurus").replace_under_cursor()
+end
+
+---Start a dictation, or end the recording and insert what was said (`:Dictate`).
+---@param opts? { ai?: boolean }  `ai`: let ai.nvim make written text of it; counts at the start
+---@return nil
+function M.dictate(opts)
+  require("language.dictate").toggle(opts)
+end
+
+---Give up a dictation: nothing is inserted, the recording is deleted (`:Dictate!`).
+---@return nil
+function M.dictate_cancel()
+  require("language.dictate").cancel()
+end
+
+---What the dictation is doing, for a statusline: "" | "REC 0:12" | "transcribing" | "improving".
+---@return string
+function M.dictate_status()
+  return require("language.dictate").status()
 end
 
 ---Open the spell review panel.

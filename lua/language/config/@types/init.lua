@@ -67,6 +67,36 @@
 ---@field keymaps          LanguageSpellKeymaps
 
 -- #####################################################################
+-- Dictate subtree
+-- #####################################################################
+
+---@class LanguageDictateAiCfg : LanguageDictateAiOpts
+---@field enable   boolean                      -- every dictation goes through ai.nvim
+---@field prompt   string                       -- the system text of that request
+
+---@class LanguageDictateAiOpts
+---@field enable?   boolean
+---@field provider? string                      -- ai.nvim provider id
+---@field model?    string
+---@field prompt?   string
+
+---@class LanguageDictateCfg : LanguageDictateOpts
+---@field ffmpeg      string
+---@field max_seconds number                    -- a recording ends by itself after that
+---@field ai          LanguageDictateAiCfg
+---@field keymaps     { toggle: string|string[]|false, cancel: string|string[]|false }
+
+---@class LanguageDictateOpts
+---@field input?       string[]                 -- the microphone as ffmpeg takes it; nil: no dictation
+---@field ffmpeg?      string
+---@field max_seconds? number
+---@field lang?        string                   -- spoken language; nil: as media.nvim is configured
+---@field model?       string
+---@field engine?      string
+---@field ai?          LanguageDictateAiOpts
+---@field keymaps?     { toggle?: string|string[]|false, cancel?: string|string[]|false }
+
+-- #####################################################################
 -- Translate subtree
 -- #####################################################################
 
@@ -119,6 +149,7 @@
 ---@field spell      LanguageSpellCfg
 ---@field translate  LanguageTranslateCfg
 ---@field thesaurus  LanguageThesaurusCfg
+---@field dictate    LanguageDictateCfg
 ---@field commands   boolean
 ---@field keymaps    { enable: boolean }  # `false` (setup: `keymaps = false`) binds no keymap at all
 ---@field which_key  { enable: boolean }
@@ -135,6 +166,7 @@
 ---@field spell?      LanguageSpellOpts
 ---@field translate?  LanguageTranslateOpts
 ---@field thesaurus?  LanguageThesaurusOpts
+---@field dictate?    LanguageDictateOpts
 ---@field commands?   boolean
 ---@field keymaps?    boolean|{ enable?: boolean }  # `false` binds no keymap at all
 ---@field which_key?  { enable: boolean }

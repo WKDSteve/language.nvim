@@ -242,7 +242,7 @@ local function dispatch_translate(o, force_output, force_files_mode)
   require("language.translate").run(rest[1], { nocode = nocode, output = output, scope = scope })
 end
 
----Register all three commands.
+---Register the commands.
 ---@return nil
 function M.setup()
   composer.verb("Spellcheck", {
@@ -371,6 +371,38 @@ function M.setup()
             prog = require("lib.nvim.progress").create({ title = "[language]" })
             prog:update({ text = text })
           end
+        end,
+      },
+    },
+  })
+
+  composer.verb("Dictate", {
+    desc = "Speak into the buffer: start, then end and insert  [plain|ai]  (! = give up)",
+    bang = true,
+    routes = {
+      {
+        path = {},
+        args = {
+          {
+            name = "mode",
+            type = "STRING",
+            enum = { "plain", "ai" },
+            optional = true,
+            desc = "plain: as it was said; ai: ai.nvim makes written text of it (counts at the start)",
+          },
+        },
+        bang = true,
+        desc = "Start a dictation, or end it and insert the text",
+        run = function(ctx)
+          if ctx.bang then
+            return require("language.dictate").cancel()
+          end
+          local mode = ctx.args.mode
+          local ai = nil
+          if mode then
+            ai = mode == "ai"
+          end
+          require("language.dictate").toggle({ ai = ai })
         end,
       },
     },

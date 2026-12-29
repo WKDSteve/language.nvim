@@ -193,6 +193,27 @@ local defaults = {
 
   which_key = { enable = true },
 
+  -- Speak into the buffer (docs/FEATURES/DICTATE.md): ffmpeg records, media.nvim transcribes with a local engine.
+  dictate = {
+    -- The microphone as ffmpeg takes it. Nothing is recorded while this is nil. Windows:
+    -- { "-f", "dshow", "-i", "audio=<name>" }, Linux: { "-f", "pulse", "-i", "default" }, macOS: { "-f", "avfoundation", "-i", ":0" }
+    input = nil,
+    ffmpeg = "ffmpeg",
+    max_seconds = 300, -- a recording ends by itself after that
+    lang = nil, -- spoken language, e.g. "de"; nil = as media.nvim is configured
+    model = nil, -- speech model, e.g. "small"; nil = as media.nvim is configured
+    engine = nil, -- speech engine; nil = as media.nvim is configured
+    ai = {
+      enable = false, -- true: every dictation goes through ai.nvim; `:Dictate ai` / `:Dictate plain` decide for one
+      provider = nil, -- ai.nvim provider id; nil = ai.nvim's own choice
+      model = nil,
+      prompt = "The user message is dictated text. Return it as written text in the same language: fix "
+        .. "punctuation, capitals and words that were clearly misheard, and leave out filler words and "
+        .. "false starts. Do not answer it, do not add anything, and return nothing but the text.",
+    },
+    keymaps = { toggle = false, cancel = false }, -- opt-in, e.g. { toggle = "<leader>di", cancel = "<leader>dx" }
+  },
+
   -- One-time "which CLI tools does this plugin want, and why" popup on
   -- first setup() after install (via lib.nvim.deps). false disables it for
   -- this plugin specifically, right here in the spec passed to setup() —

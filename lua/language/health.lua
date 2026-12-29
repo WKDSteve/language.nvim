@@ -379,6 +379,37 @@ local function check_hover()
   end
 end
 
+---@internal
+---What `:Dictate` needs. Nothing is recorded here and no device is asked for.
+---@return nil
+local function check_dictate()
+  start_s("Dictation")
+  local ok, cfg_mod = pcall(require, "language.config")
+  local cfg = ok and cfg_mod.get().dictate or {}
+  if not cfg.input then
+    local list = "pactl list short sources"
+    if vim.fn.has("win32") == 1 then
+      list = "ffmpeg -list_devices true -f dshow -i dummy"
+    elseif vim.fn.has("mac") == 1 then
+      list = 'ffmpeg -f avfoundation -list_devices true -i ""'
+    end
+    info_s(
+      "no microphone set (dictate.input), :Dictate is off. The names of yours: `" .. list .. "`"
+    )
+    return
+  end
+  local why = require("language.dictate").blocked(false)
+  if why then
+    warn_s("dictation cannot start: " .. why)
+  else
+    ok_s("dictation is ready: " .. table.concat(cfg.input, " "))
+  end
+  info_s(
+    pcall(require, "ai") and "`:Dictate ai` sends the text through ai.nvim"
+      or "ai.nvim not found, `:Dictate ai` needs it (optional)"
+  )
+end
+
 ---Run all `:checkhealth language` sections.
 ---@return nil
 function M.check()
@@ -388,6 +419,7 @@ function M.check()
   check_spell_tools()
   check_grammar()
   check_translate()
+  check_dictate()
   check_config()
   check_which_key()
   check_trouble()
@@ -400,6 +432,7 @@ function M.check()
     composer.checkhealth("Spellcheck")
     composer.checkhealth("Translate")
     composer.checkhealth("TranslateReplace")
+    composer.checkhealth("Dictate")
   end
 end
 

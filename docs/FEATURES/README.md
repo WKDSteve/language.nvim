@@ -18,6 +18,7 @@ scope vocabulary — `buffer`, `visible`, `cwd`, `path=<p>`, `selection`,
 | **Grammar** | The same session fed from an LSP, so grammar findings land in the same list as spelling ones |
 | **Translate** | `:Translate` into a popup that leaves the buffer alone, `:TranslateReplace` when you mean to mutate — nine output destinations, an engine fallback chain, and an interactive window with live translation while typing |
 | **Thesaurus** | The word under the cursor swapped for a synonym, keyless via Datamuse; `3{lhs}` takes the third directly, the way `3z=` takes the third spelling suggestion |
+| **Dictate** | Speak into the buffer: ffmpeg records, a local Whisper through media.nvim writes it down, ai.nvim tidies it up if you ask for that |
 
 Everything runs asynchronously and cancellably: a scan over a directory tree
 does not block the editor, and starting a new one ends the old.
@@ -39,6 +40,9 @@ only that it exists.
 - **[THESAURUS.md](THESAURUS.md)** — the word under the cursor swapped for a
   synonym from the keyless Datamuse API or a source of your own, and how to
   take the *n*-th suggestion directly. Opt-in keymap.
+- **[DICTATE.md](DICTATE.md)** — `:Dictate`: from the microphone to the text at
+  the cursor, what it needs, what leaves the machine and what does not. Off
+  until you name a microphone.
 - **[CORE.md](CORE.md)** — what spell and translate share: the one scope
   vocabulary every command parses the same way, the cancellable async job
   layer, the `lib.nvim.deps` install popup, and how the bindings are composed.

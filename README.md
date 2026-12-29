@@ -29,7 +29,8 @@ Spelling, grammar, translation and synonyms in one plugin, all of it
 asynchronous and all of it acting on the buffer you are already in.
 Translation needs no translation plugin and no API key: `curl` and the keyless
 Google endpoint work with zero configuration (the default popup is drawn with
-`ui.nvim`). Subtitle files (`.srt`, `.vtt`) are
+`ui.nvim`). `:Dictate` writes down what you say, with a speech engine on your own
+machine, once you have named a microphone. Subtitle files (`.srt`, `.vtt`) are
 recognised on their own: only the cue text is translated, while indices,
 timing lines, headers and tags stay byte-identical.
 
@@ -83,7 +84,7 @@ question each page answers.
 
 ### The Rest
 
-- [Features](docs/FEATURES/README.md) — one page per theme: spell, translate, thesaurus, the shared core, and the hover contribution.
+- [Features](docs/FEATURES/README.md) — one page per theme: spell, translate, thesaurus, dictate, the shared core, and the hover contribution.
 - [Workflow](docs/WORKFLOW.md) — how the pieces combine into a habit, and the two traps: `:Translate` against `:TranslateReplace`, and reading the confirmation before `--files=replace`.
 - [Health check](docs/health.md) — the eleven `:checkhealth language` sections, and which findings are actually problems.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and how to add a provider.

@@ -48,8 +48,10 @@ return {
     -- spell_cspell_sidecar_trust_spec runs node/cspell_server.js with a stand-in of cspell-lib.
     -- job_spec runs a script of its own through cmd.exe (Windows only).
     -- translate_office_spec packs and unpacks a small fixture deck with the machine's zip tools.
+    -- dictate_recorder_spec runs ffmpeg on a tone that it makes itself, never on a device.
     spawn = {
       "nvim",
+      "ffmpeg",
       "curl",
       "codespell",
       "node",
@@ -81,7 +83,10 @@ return {
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there
       land = true,
       -- one more ubuntu leg that runs only the suite, on the oldest Neovim the README names
-      min_nvim = { version = "0.11.0", why = "the README and docs/requirements.md promise Neovim 0.11+" },
+      min_nvim = {
+        version = "0.11.0",
+        why = "the README and docs/requirements.md promise Neovim 0.11+",
+      },
       publish = { why = "The CI of mdview.nvim checks this repository out at ci-verified" },
     },
     steps = {

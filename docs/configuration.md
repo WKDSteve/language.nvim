@@ -132,6 +132,19 @@ require("language").setup({
     -- custom = function(word, cb) cb({ "syn1", "syn2" }) end,
   },
 
+  dictate = {
+    input = nil,       -- the microphone as ffmpeg takes it; nil: nothing is recorded. See docs/FEATURES/DICTATE.md
+    -- input = { "-f", "dshow", "-i", "audio=<name>" },
+    ffmpeg = "ffmpeg",
+    max_seconds = 300, -- a recording ends by itself after that
+    -- lang = "de", model = "small", engine = "whisper_cpp",  -- unset: as media.nvim is configured
+    ai = {
+      enable = false,  -- true: every dictation goes through ai.nvim (its provider gets the text)
+      -- provider = "ollama", model = "...", prompt = "...",
+    },
+    keymaps = { toggle = false, cancel = false }, -- opt-in, e.g. toggle = "<leader>di"
+  },
+
   commands = true,           -- false = register no user commands at all
 
   -- "Spell check this" / "Translate this" on a file or folder of a tree view

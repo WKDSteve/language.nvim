@@ -30,6 +30,8 @@ action per language, named `to_<LANG>`.
 | x    | *(off by default)*   | `translate.keymaps.visual`   | Translate the current visual selection            |
 | n, x | *(off by default)*   | `translate.keymaps.to.<LANG>` | Translate into that language for one run, whatever `default_target` says |
 | n    | *(off by default)*   | `thesaurus.keymap`        | Replace word under cursor with a synonym; `3{lhs}` takes the third directly |
+| n    | *(off by default)*   | `dictate.keymaps.toggle`  | Start a dictation; again: end it and insert the text |
+| n    | *(off by default)*   | `dictate.keymaps.cancel`  | Give up a dictation |
 
 ### Picking a translation target (2026-08-24)
 
@@ -98,6 +100,7 @@ verb (a flat `path = {}` root route — no subcommand tree), defined in
 | `:Translate`         | `lua/language/bindings/usrcmds/init.lua`  | Translate (popup by default) — `<lang> [--nocode\|--output=<m>\|--files=<m>\|--force] [cword\|selection\|buffer\|visible\|cwd\|path=<p>]`; `!` opens the interactive window |
 | `:TranslateReplace`  | `lua/language/bindings/usrcmds/init.lua`  | Translate and replace in place — `<lang> [--nocode] [selection\|buffer\|visible\|cwd\|path=<p>]`; `!` overwrites files without asking |
 | `:TranslateOffice`   | `lua/language/bindings/usrcmds/init.lua`  | Translate a `.pptx` / `.docx` into a copy `name.<lang>.ext` next to it — `<file> <lang>`; asks before it replaces an existing copy, `!` does not |
+| `:Dictate`           | `lua/language/bindings/usrcmds/init.lua`  | Speak into the buffer — `[plain\|ai]`; the first one records, the second one inserts; `!` gives up |
 
 `cword` is the scope for a single word: `:Translate DE cword` translates the
 word the cursor is on and nothing else. It is a **character** region rather

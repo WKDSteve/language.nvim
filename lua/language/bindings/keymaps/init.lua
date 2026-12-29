@@ -193,6 +193,26 @@ function M.setup(cfg, which_key)
     },
   }, { replace = th }, { surface = "thesaurus" })
 
+  keymap.register("language", {
+    order = { "toggle", "cancel" },
+    actions = {
+      toggle = {
+        rhs = function()
+          require("language.dictate").toggle()
+        end,
+        desc = "Dictate: start, or end and insert",
+        opts = { silent = true },
+      },
+      cancel = {
+        rhs = function()
+          require("language.dictate").cancel()
+        end,
+        desc = "Dictate: give up",
+        opts = { silent = true },
+      },
+    },
+  }, (cfg.dictate and cfg.dictate.keymaps) or {}, { surface = "dictate" })
+
   if which_key ~= false then
     label_groups(cfg)
   end
