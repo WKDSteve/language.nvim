@@ -82,7 +82,7 @@ return function(H)
 
   local captured_opts
   vim.fn.jobstart = function(argv, opts)
-    H.eq(argv[1], "node", "the sidecar is spawned with node")
+    H.ok(argv[1]:find("node", 1, true) ~= nil, "the sidecar is spawned with node")
     H.contains(argv[2], "cspell_server.js", "running this repo's own sidecar script")
     H.eq(
       argv[3],

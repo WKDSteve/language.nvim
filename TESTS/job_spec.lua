@@ -228,7 +228,8 @@ return function(H)
   )
 
   -- end to end through job.run: refused through on_done, nothing is spawned
-  local real_has, real_exepath, real_sys = vim.fn.has, vim.fn.exepath, vim.system
+  local real_has, real_sys = vim.fn.has, vim.system
+  local real_lib = package.loaded["lib.nvim.cross.executable"]
   local spawned = false
   vim.fn.has = function(what)
     if what == "win32" then
@@ -236,9 +237,11 @@ return function(H)
     end
     return real_has(what)
   end
-  vim.fn.exepath = function()
-    return [[C:\tools\trans.cmd]]
-  end
+  package.loaded["lib.nvim.cross.executable"] = {
+    program = function()
+      return [[C:\tools\trans.cmd]]
+    end,
+  }
   vim.system = function()
     spawned = true
     error("must not be spawned")
@@ -249,7 +252,8 @@ return function(H)
       refuse_done, refuse_ok, refuse_err, refuse_calls = true, ok, err, refuse_calls + 1
     end,
   })
-  vim.fn.has, vim.fn.exepath, vim.system = real_has, real_exepath, real_sys
+  vim.fn.has, vim.system = real_has, real_sys
+  package.loaded["lib.nvim.cross.executable"] = real_lib
   vim.wait(2000, function()
     return refuse_done
   end)

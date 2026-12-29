@@ -292,7 +292,7 @@ local function ensure_started(cfg, cb)
       flush_start(false)
       return
     end
-    local jid = fn.jobstart({ "node", script, state.entry }, {
+    local jid = fn.jobstart(require("language.util.start_argv")({ "node", script, state.entry }), {
       cwd = state.cwd,
       env = { CSPELL_LANG = language(cfg) },
       on_stdout = on_stdout,

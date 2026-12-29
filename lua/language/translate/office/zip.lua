@@ -150,12 +150,13 @@ local bsd_by_path = {}
 ---GNU tar cannot read or write a ZIP archive (and takes `E:` for a host name); only bsdtar can.
 ---@return boolean
 local function tar_is_bsd()
-  local path = vim.fn.exepath("tar")
+  local argv = require("language.util.start_argv")({ "tar", "--version" })
+  local path = argv[1] ~= "tar" and argv[1] or vim.fn.exepath("tar")
   if bsd_by_path[path] ~= nil then
     return bsd_by_path[path]
   end
   local ok, res = pcall(function()
-    return vim.system({ "tar", "--version" }, { text = true }):wait(5000)
+    return vim.system(argv, { text = true }):wait(5000)
   end)
   if not ok or type(res) ~= "table" or res.signal ~= 0 then
     return false -- no answer (a spawn error, a timeout): asked again next time

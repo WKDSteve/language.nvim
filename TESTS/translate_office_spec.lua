@@ -96,16 +96,19 @@ return function(H)
 
   -- One Office file asks for its tools twice (unpack, then pack): `tar --version` runs once per tar, not per ask.
   do
-    local real_system, real_executable, real_exepath = vim.system, vim.fn.executable, vim.fn.exepath
+    local real_system, real_executable = vim.system, vim.fn.executable
+    local real_lib = package.loaded["lib.nvim.cross.executable"]
     local probes, tar = 0, "/opt/one/tar"
     vim.fn.executable = function(n)
       return n == "tar" and 1 or 0
     end
-    vim.fn.exepath = function(n)
-      return n == "tar" and tar or ""
-    end
+    package.loaded["lib.nvim.cross.executable"] = {
+      argv = function(argv)
+        return { tar, argv[2] }
+      end,
+    }
     vim.system = function(argv)
-      if argv[1] == "tar" and argv[2] == "--version" then
+      if argv[1] == tar and argv[2] == "--version" then
         probes = probes + 1
       end
       return {
@@ -127,7 +130,8 @@ return function(H)
       H.eq(zip.tools().pack, "tar", "another tar on the PATH")
       H.eq(probes, 2, "is probed again")
     end)
-    vim.system, vim.fn.executable, vim.fn.exepath = real_system, real_executable, real_exepath
+    vim.system, vim.fn.executable = real_system, real_executable
+    package.loaded["lib.nvim.cross.executable"] = real_lib
     zip._forget_tar()
     if not ok then
       error(err, 0)

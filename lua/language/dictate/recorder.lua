@@ -34,7 +34,7 @@ function M.start(path, cfg, on_exit)
   local gone, dropped, asked = false, false, false
   local started, proc = pcall(
     vim.system,
-    M.argv(path, cfg),
+    require("language.util.start_argv")(M.argv(path, cfg)),
     { stdin = true, text = true, stdout = false },
     vim.schedule_wrap(function(out)
       gone = true
@@ -48,7 +48,8 @@ function M.start(path, cfg, on_exit)
     end)
   )
   if not started then
-    return nil, (tostring(proc):gsub("^.-:%d+:%s*", ""))
+    local has_plain, plain = pcall(require, "lib.nvim.cross.executable.plain")
+    return nil, (tostring(has_plain and plain(proc) or proc):gsub("^.-:%d+:%s*", ""))
   end
 
   return {

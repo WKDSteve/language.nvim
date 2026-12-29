@@ -26,6 +26,19 @@ M.KILL_AFTER_MS = 2000
 local CMD_UNSAFE = '["%%^&|<>\r\n]'
 
 ---@internal
+---`exepath`, but for a bare name never a file of the current folder, which Windows looks at before $PATH: a
+---`typos.cmd` of the checked project would run. With a lib.nvim from before `executable.program` it is `exepath`.
+---@param name string
+---@return string path  "" when there is none
+local function full_path(name)
+  local ok, executable = pcall(require, "lib.nvim.cross.executable")
+  if name:find("[/\\]") or not ok or type(executable.program) ~= "function" then
+    return vim.fn.exepath(name)
+  end
+  return executable.program(name) or ""
+end
+
+---@internal
 ---Windows can't spawn `.cmd`/`.bat` shims (e.g. npm-installed `cspell`) directly
 ---via libuv — they must go through `cmd.exe /c`. Real executables (curl.exe …)
 ---are spawned unchanged. Returns the argv to actually spawn, or `nil` and a
@@ -43,7 +56,7 @@ local function resolve_argv(argv, env)
   if not win32 then
     return argv
   end
-  local path = (env and env.exepath or vim.fn.exepath)(argv[1])
+  local path = (env and env.exepath or full_path)(argv[1])
   if path == "" then
     return argv
   end
@@ -140,7 +153,7 @@ function M.run(argv, opts)
     -- of the checked project would run.
     env = vim.tbl_extend("force", env or {}, { NoDefaultCurrentDirectoryInExePath = "1" })
   end
-  argv = resolved
+  argv = require("language.util.start_argv")(resolved)
 
   if vim.system then
     -- A spawn failure (ENOENT, ENAMETOOLONG on an oversized command line, ...)
@@ -164,7 +177,8 @@ function M.run(argv, opts)
       end
     )
     if not spawned then
-      local msg = tostring(proc):gsub("^.-:%d+:%s*", "")
+      local has_plain, plain = pcall(require, "lib.nvim.cross.executable.plain")
+      local msg = tostring(has_plain and plain(proc) or proc):gsub("^.-:%d+:%s*", "")
       finish(false, "", "spawn failed: " .. msg)
       return job
     end
