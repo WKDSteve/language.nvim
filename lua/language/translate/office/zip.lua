@@ -178,9 +178,9 @@ function M.tools(exe)
   exe = exe
     or function(n)
       if n == "tar" then
-        return vim.fn.executable("tar") == 1 and tar_is_bsd()
+        return require("language.util.installed")("tar") and tar_is_bsd()
       end
-      return vim.fn.executable(n) == 1
+      return require("language.util.installed")(n)
     end
   local t = {}
   if exe("unzip") then

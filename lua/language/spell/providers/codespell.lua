@@ -29,7 +29,7 @@ M.supports = { buffer = false, cwd = true, grammar = false }
 ---@see LanguageSpellProvider
 ---@return boolean
 function M.available()
-  return fn.executable("codespell") == 1
+  return require("language.util.installed")("codespell")
 end
 
 ---Parse codespell output into issues. Public for testing.

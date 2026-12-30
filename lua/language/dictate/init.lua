@@ -261,7 +261,7 @@ function M.blocked(ai)
   local cfg = config()
   if type(cfg.input) ~= "table" or #cfg.input == 0 then
     return "no microphone is set: `dictate.input` in setup(), see :checkhealth language"
-  elseif vim.fn.executable(cfg.ffmpeg) ~= 1 then
+  elseif not require("language.util.installed")(cfg.ffmpeg) then
     return cfg.ffmpeg .. " is not installed"
   end
   local ok, media = pcall(require, "media")

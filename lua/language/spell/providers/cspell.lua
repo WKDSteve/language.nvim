@@ -26,7 +26,7 @@ M.supports = { buffer = false, cwd = true, grammar = false }
 ---@see LanguageSpellProvider
 ---@return boolean
 function M.available()
-  return fn.executable("cspell") == 1
+  return require("language.util.installed")("cspell")
 end
 
 ---@internal

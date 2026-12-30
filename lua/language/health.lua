@@ -12,7 +12,7 @@ local start_s = vim.health.start or vim.health.report_start
 ---@param bin string
 ---@return boolean
 local function exe(bin)
-  return vim.fn.executable(bin) == 1
+  return require("language.util.installed")(bin)
 end
 
 ---@internal

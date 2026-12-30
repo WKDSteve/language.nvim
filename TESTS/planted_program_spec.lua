@@ -94,6 +94,51 @@ return function(H)
   end)
   zip._forget_tar()
 
+  -- a program that is only in the current folder is not installed, though `executable()` says so
+  local function answers()
+    local out = {}
+    for _, name in ipairs({ "typos", "codespell", "cspell", "cspell_server" }) do
+      out[name] = require("language.spell.providers." .. name).available()
+    end
+    for _, name in ipairs({ "google", "shell" }) do
+      out[name] = require("language.translate.providers." .. name).available()
+    end
+    out.zip = zip.tools().pack ~= nil
+    return out
+  end
+  local installed
+  package.loaded[LIB] = setmetatable({
+    installed = function()
+      return installed
+    end,
+  }, { __index = real_lib })
+  vim.fn.executable = function()
+    return 1
+  end
+  vim.system = function()
+    return {
+      wait = function()
+        return { code = 0, signal = 0, stdout = "bsdtar 3.7", stderr = "" }
+      end,
+    }
+  end
+  local ok, err = pcall(function()
+    for _, value in ipairs({ true, false }) do
+      installed = value
+      for name, got in pairs(answers()) do
+        H.eq(
+          got,
+          value,
+          ("%s, with a program that is %sinstalled"):format(name, value and "" or "not ")
+        )
+      end
+    end
+  end)
+  package.loaded[LIB] = real_lib
+  vim.fn.executable, vim.system = real.executable, real.system
+  zip._forget_tar()
+  assert(ok, err)
+
   -- The start of the cspell sidecar needs a whole installation around it, so its line is read.
   local source = debug.getinfo(job.run, "S").source:sub(2):gsub("util[/\\]job[/\\]init%.lua$", "")
   local sidecar = table.concat(vim.fn.readfile(source .. "spell/providers/cspell_server.lua"), "\n")
