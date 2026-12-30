@@ -24,7 +24,7 @@ M.supports = { buffer = false, cwd = true, grammar = false }
 ---@see LanguageSpellProvider
 ---@return boolean
 function M.available()
-  return fn.executable("typos") == 1
+  return require("language.util.installed")("typos")
 end
 
 ---@internal

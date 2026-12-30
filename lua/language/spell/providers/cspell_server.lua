@@ -61,7 +61,9 @@ local state = {
 ---@see LanguageSpellProvider
 ---@return boolean
 function M.available()
-  return fn.executable("node") == 1 and fn.executable("cspell") == 1 and not state.failed
+  return require("language.util.installed")("node")
+    and require("language.util.installed")("cspell")
+    and not state.failed
 end
 
 ---@internal

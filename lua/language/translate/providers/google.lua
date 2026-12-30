@@ -40,7 +40,7 @@ local ENDPOINT = "https://translate.googleapis.com/translate_a/single"
 ---@param _cfg LanguageTranslateCfg
 ---@return boolean
 function M.available(_cfg)
-  return vim.fn.executable("curl") == 1
+  return require("language.util.installed")("curl")
 end
 
 ---@internal

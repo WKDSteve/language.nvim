@@ -33,7 +33,7 @@ M.limits = { max_bytes = vim.fn.has("win32") == 1 and 6000 or 20000, pause_ms = 
 ---@param _cfg LanguageTranslateCfg
 ---@return boolean
 function M.available(_cfg)
-  return vim.fn.executable("trans") == 1
+  return require("language.util.installed")("trans")
 end
 
 ---@internal

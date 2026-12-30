@@ -58,7 +58,7 @@ end
 ---@param cfg LanguageTranslateCfg
 ---@return string|nil
 function M.unavailable(cfg)
-  if vim.fn.executable("curl") ~= 1 then
+  if not require("language.util.installed")("curl") then
     return "curl not found"
   end
   if api_key(cfg) == nil then

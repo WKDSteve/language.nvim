@@ -78,7 +78,7 @@ function M.synonyms(word, cb)
       cb({})
       return
     end
-  elseif vim.fn.executable("curl") ~= 1 then
+  elseif not require("language.util.installed")("curl") then
     require("lib.nvim.notify").create("[language.thesaurus]").error("curl not found")
     cb({})
     return
