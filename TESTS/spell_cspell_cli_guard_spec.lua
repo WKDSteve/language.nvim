@@ -300,6 +300,33 @@ return function(H)
       H.eq(config.above("//server/share/a"), "//server/share", "up to the share")
       H.eq(config.above("//server/share"), nil, "and not to the server")
     end
+    -- The same with the two answers `vim.fs.dirname` gives on Windows: 0.13 ends a share with a slash, 0.12 does not.
+    do
+      local config = require("language.spell.providers.project_config")
+      local has, dirname = vim.fn.has, vim.fs.dirname
+      local answer
+      vim.fn.has = function(what)
+        return what == "win32" and 1 or has(what)
+      end
+      vim.fs.dirname = function()
+        return answer
+      end
+      local ups = {}
+      for _, case in ipairs({
+        { "//server/share/a", "//server/share/" },
+        { "//server/share/a", "//server/share" },
+        { "//server/share/a/b", "//server/share/a" },
+        { "C:/a", "C:/" },
+      }) do
+        answer = case[2]
+        ups[#ups + 1] = config.above(case[1])
+      end
+      vim.fn.has, vim.fs.dirname = has, dirname
+      H.eq(ups[1], "//server/share", "a share without the slash of 0.13")
+      H.eq(ups[2], "//server/share", "a share as 0.12 gives it")
+      H.eq(ups[3], "//server/share/a", "a folder on a share")
+      H.eq(ups[4], "C:/", "a drive keeps its slash")
+    end
 
     -- A slow drive: between two looks at it the editor gets its turn.
     local lstat, looks = vim.uv.fs_lstat, 0

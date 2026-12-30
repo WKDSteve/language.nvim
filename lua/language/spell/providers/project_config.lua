@@ -100,10 +100,15 @@ end
 ---@param dir string
 ---@return string|nil
 function M.above(dir)
-  if fn.has("win32") == 1 and dir:find("^[/\\][/\\][^/\\]+[/\\][^/\\]+[/\\]?$") then
+  local win = fn.has("win32") == 1
+  if win and dir:find("^[/\\][/\\][^/\\]+[/\\][^/\\]+[/\\]?$") then
     return nil
   end
   local up = vim.fs.dirname(dir)
+  if win and up then
+    -- Neovim 0.13 answers a share with a slash at its end, 0.12 without. A drive (`C:/`) keeps its slash.
+    up = up:gsub("^(//[^/]+/[^/]+)/$", "%1")
+  end
   return up ~= dir and up or nil
 end
 
