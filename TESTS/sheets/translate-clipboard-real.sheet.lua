@@ -1,10 +1,11 @@
 -- :Translate --output=clipboard against the REAL Google endpoint (no key) and the REAL clipboard of the machine: what
 -- another program would paste afterwards is the German text, umlaut included (translate-clipboard.sheet.lua proves the
 -- flow with stand-ins, translate-clipboard-x11.sheet.lua another program on a display of its own). It runs only with
--- `testing sheets run --live` (never on CI) and reaches translate.googleapis.com only, with one harmless word.
+-- `testing sheets run --live --real-desktop` (never on CI) and reaches translate.googleapis.com only, with one harmless word.
 -- `clipboard = "real"`: testing.nvim keeps what the clipboard held and puts it back when the run ends, after a failed
 -- step too. The clipboard holds something else first, so an old content cannot pass. No `feature`
--- (`language.translate-clipboard` has its sheet): without a clipboard tool it is a reported skip.
+-- (`language.translate-clipboard` has its sheet): without a clipboard tool it is a reported skip. Where another program holds the clipboard just then, lib.nvim
+-- falls back to PowerShell, which the network guard of a live sheet blocks: run the sheet again.
 return {
   id = "language.translate-clipboard-real",
   title = "language.nvim: :Translate DE --output=clipboard puts German on the real clipboard (live)",

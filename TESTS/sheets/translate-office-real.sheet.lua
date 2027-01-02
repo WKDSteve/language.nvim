@@ -1,7 +1,7 @@
 -- :TranslateOffice against the REAL Google endpoint (no key), and the copy opened in the program the machine opens a
 -- .docx in: Word or LibreOffice shows a window with its name and closes it again (a broken archive brings a repair
 -- question or no window), and the document part holds a German word. translate-office-formatted.sheet.lua compares the
--- parts with a stand-in engine, without Word. It runs only with `testing sheets run --live` (never on CI), opens a
+-- parts with a stand-in engine, without Word. It runs only with `testing sheets run --live --real-desktop` (never on CI), opens a
 -- window on the screen of the person at the machine, and reaches translate.googleapis.com only. Windows only: the
 -- `window` step of testing.nvim is. The program is started itself, by its install path: the default opener of
 -- Windows is `cmd /c start`, which the network guard of a live sheet does not let through.
@@ -14,8 +14,8 @@ return {
   live = {
     env = {},
     hosts = { "translate.googleapis.com" },
-    programs = { "curl", "tar", "WINWORD", "soffice" },
-    cost = "no key, no cost: one short request with the sentence of the fixture; an office window opens and closes",
+    programs = { "curl", "tar", "unzip", "zip", "7z", "WINWORD", "soffice" },
+    cost = "no key, no cost: one short request; an office window opens and closes. Close Word and LibreOffice first: a failed run ends the one it started",
   },
   requires = {
     {
@@ -26,6 +26,13 @@ return {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/fixtures/office_program.lua") ~= nil]],
       reason = "neither Word nor LibreOffice is installed in its usual folder",
+    },
+    {
+      lua = [[(function()
+        local tools = require("language.translate.office.zip").tools()
+        return tools.unpack ~= nil and tools.pack ~= nil
+      end)()]],
+      reason = "no ZIP tool (bsdtar, zip and unzip, or 7z): start from PowerShell or cmd, not from Git Bash",
     },
   },
   steps = {
@@ -46,12 +53,14 @@ return {
     },
     {
       lua = [[_G.unpacked = false
+      vim.fn.mkdir("after", "p")
       require("language.translate.office.zip").unpack(_G.copy, "after", {}, function(ok, err)
-        assert(ok, err)
+        _G.unpack_err = not ok and tostring(err) or nil
         _G.unpacked = true
       end)]],
     },
-    { wait = "_G.unpacked", timeout = 20000, note = "the copy unpacks" },
+    { wait = "_G.unpacked", timeout = 20000 },
+    { expect = "_G.unpack_err == nil", note = "the copy unpacks" },
     {
       expect = [[(function()
         local xml = table.concat(vim.fn.readfile("after/word/document.xml"), "\n")
@@ -60,7 +69,10 @@ return {
       note = "its document part is German: the fox is a Fuchs",
     },
     {
-      lua = [[vim.system({ _G.office, (_G.copy:gsub("/", "\\")) }, { detach = true })]],
+      lua = [[_G.office_done = false
+      vim.system({ _G.office, (_G.copy:gsub("/", "\\")) }, { detach = true }, function()
+        _G.office_done = true
+      end)]],
       note = "opened in the office program",
     },
     {
@@ -70,6 +82,8 @@ return {
       note = "Word or LibreOffice shows it",
     },
     { close = "report.DE", timeout = 20000, note = "and closes it again, asking nothing" },
+    -- the program is a child of the test editor, which ends its whole process tree: let it finish first
+    { wait = "_G.office_done", timeout = 30000, note = "the program has ended" },
   },
   judge = {},
   manual = {},
